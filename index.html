@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI投資アシスタント</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--surface:#fff;--ink:#191919;--ink2:#5b6270;--line:#e3e7ee;--accent:#1c5fb8;
+--s1:#257de0;--s2:#f47230;--s3:#6a4ce2;--bench:#8a919e;--good:#0b7a3b;--bad:#b3261e;--warn:#9a6700;
+--r1:#dfe7f3;--r2:#c7d6ee;--r3:#f4c27a;--r4:#ee8a45;--r5:#c8372d}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f141c;--surface:#171e29;--ink:#efefef;--ink2:#9aa3b2;--line:#2a3342;--accent:#6aa8ff;
+--s1:#338ced;--s2:#e76624;--s3:#9887ef;--bench:#8a919e;--good:#4cc27f;--bad:#ff8a80;--warn:#e0b341;
+--r1:#26334a;--r2:#2f4466;--r3:#8a6a2c;--r4:#b8602a;--r5:#d8483e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif}
+header{padding:18px 20px 0;max-width:1080px;margin:0 auto}
+h1{font-size:20px;margin:0}h1 small{font-size:12px;color:var(--ink2);font-weight:400;margin-left:8px}
+nav{position:sticky;top:0;background:var(--bg);z-index:5;display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;color:var(--ink2);padding:9px 12px;font:inherit;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:700}
+main{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
+section{display:none}section.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 14px}
+h2{font-size:17px;margin:0 0 4px}h3{font-size:14px;margin:14px 0 6px;color:var(--ink2)}
+.sub{color:var(--ink2);font-size:13px;margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:8px 0}
+label{font-size:12px;color:var(--ink2);display:block}
+input[type=text],select{padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:inherit;width:150px}select{width:auto;min-width:150px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:9px 16px;font:inherit;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:13.5px}.card{overflow-x:auto}td.n{white-space:nowrap}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--ink2);font-weight:500;font-size:12px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.win{font-weight:700;color:var(--good)}
+.gauge{display:inline-flex;gap:3px;vertical-align:middle}.gauge i{width:22px;height:10px;border-radius:2px;background:var(--r1)}
+.lv{display:inline-block;min-width:26px;text-align:center;border-radius:5px;padding:0 6px;font-weight:700;color:#fff}
+.lv1,.lv2{background:#52698f}.lv3{background:#a8700f}.lv4{background:#c2551a}.lv5{background:var(--r5)}
+.note{font-size:12.5px;color:var(--ink2)}.warn{background:rgba(224,160,40,.14);border-left:3px solid var(--warn);padding:8px 12px;border-radius:4px;font-size:13px;margin:8px 0}
+.err{background:rgba(200,55,45,.1);border-left:3px solid var(--bad);padding:8px 12px;border-radius:4px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.mini{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.mini b{font-size:14px}.mini .meta{font-size:12px;color:var(--ink2)}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:7px;padding:6px 9px;font-size:12.5px;display:none;z-index:9}
+.chart{position:relative}svg text{fill:var(--ink2);font-size:11.5px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin:4px 0}.legend span::before{content:"";display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 9px;font-size:12px;color:var(--ink2)}
+.scen{border-left:4px solid var(--bad);padding:6px 12px;margin:10px 0;background:rgba(200,55,45,.05);border-radius:0 6px 6px 0}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;font-size:14px}.kv dt{color:var(--ink2)}.kv dd{margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}.tile span{font-size:12.5px;color:var(--ink2);display:block}.tile b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tile.hot{border-color:var(--r5)}.tile.hot b{color:var(--r5)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:5px 14px;font:inherit;font-size:14px;cursor:pointer}.chip[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.gh{font-size:15px;color:var(--ink);margin:18px 0 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.stock{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:12px 14px}
+.stock .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.stock .nm{font-size:17px}.stock .risk{text-align:right}.stock .rl{font-size:13px;font-weight:700}
+.stock .facts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--ink2);margin:8px 0 4px}.stock .facts b{color:var(--ink)}
+.why{margin:4px 0 0;padding-left:18px;font-size:14px}.ok{color:var(--good)}
+@media (max-width:640px){main{padding:12px 12px 50px}header{padding:14px 12px 0}nav button{padding:8px 9px;font-size:14px}.cards{grid-template-columns:1fr}.card{padding:14px}}
+.brief{border-left:6px solid var(--accent)}.brief .hl{font-size:18px;font-weight:700;margin:2px 0 8px}
+.brief li{margin:3px 0}.src{font-size:11.5px;border:1px solid var(--line);border-radius:4px;padding:0 6px;color:var(--ink2);margin-left:6px;white-space:nowrap}
+.sent{display:inline-block;border-radius:5px;padding:0 8px;font-size:12.5px;font-weight:700}
+.sp2,.sp1{background:rgba(11,122,59,.15);color:var(--good)}.sm1,.sm2{background:rgba(179,38,30,.13);color:var(--bad)}.s0{background:var(--r1);color:var(--ink2)}
+.disc{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}.disc a{color:var(--accent)}
+.sug{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:inherit;min-height:70px}
+.grade{display:inline-block;border-radius:6px;padding:1px 10px;font-weight:700;font-size:13px;color:#fff}
+.g-high{background:#0b7a3b}.g-mid{background:#52698f}.g-low{background:#7a8190}.g-wait{background:#a8700f}.g-warn{background:#c2551a}
+.pick{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px}
+.pick .head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.pick .score{font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.pick .score small{font-size:12px;color:var(--ink2);font-weight:400}
+.cmp{display:grid;grid-template-columns:150px 1fr 38px;gap:2px 8px;align-items:center;font-size:12.5px;margin:2px 0}.cmp .bar{height:8px;border-radius:4px;background:var(--r1);overflow:hidden}.cmp .bar i{display:block;height:100%;background:var(--accent)}.cmp .nt{grid-column:1/4;color:var(--ink2);font-size:12px;margin:-2px 0 4px 0}
+.flags span{display:inline-block;background:rgba(194,85,26,.12);color:var(--warn);border-radius:5px;padding:0 8px;margin:2px 4px 2px 0;font-size:12.5px}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:760px){.twocol{grid-template-columns:1fr}.cmp{grid-template-columns:110px 1fr 34px}}
+.spin{color:var(--ink2)}footer{max-width:1080px;margin:0 auto;padding:0 20px 40px;color:var(--ink2);font-size:12px}
+</style>
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c5fb8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="投資AI">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+<header>
+  <h1>AI投資アシスタント<small id="gen"></small></h1>
+  <nav id="tabs" role="tablist"></nav>
+</header>
+<main>
+  <section id="t-today"></section>
+  <section id="t-pick"></section>
+  <section id="t-design"></section>
+  <section id="t-risk"></section>
+  <section id="t-pdf"></section>
+  <section id="t-cmp"></section>
+  <section id="t-devil"></section>
+  <section id="t-swing"></section>
+  <section id="t-journal"></section>
+  <section id="t-ask"></section>
+  <section id="t-verify"></section>
+</main>
+<footer id="foot"></footer>
+<div class="tip" id="tip"></div>
+<script>
+// スマホアプリ（PWA）版の通信部分。GitHub の非公開リポジトリから毎朝の結果を読み、
+// 判定・質問は Issue を作って、返ってきたコメントを読む。アクセストークンは、この端末の localStorage にだけ置く。
+(function () {
+  "use strict";
+  var REPO = "z1170099-code/ai-toushi-assistant";
+  var API = "https://api.github.com/repos/" + REPO;
+  var KEY = "aia_gh_token", CACHE = "aia_latest_cache";
+
+  function token() { return localStorage.getItem(KEY) || ""; }
+  function hdr(extra) {
+    return Object.assign({ "Authorization": "Bearer " + token(), "X-GitHub-Api-Version": "2022-11-28" }, extra || {});
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  var C = window.CLOUD = { offline: false };
+
+  // 初回：トークンを入れる画面。入れたら、そのリポジトリが読めるか確かめてから保存する。
+  function setup(message) {
+    return new Promise(function (resolve) {
+      var box = document.createElement("div");
+      box.style.cssText = "position:fixed;inset:0;z-index:99;background:var(--bg,#f4f6fa);overflow:auto;padding:20px";
+      box.innerHTML = '<div style="max-width:560px;margin:0 auto"><h2>はじめの設定（1回だけ）</h2>' +
+        '<p>毎朝の結果は、非公開の GitHub リポジトリに入っています。それを読むための「アクセストークン」を、この端末にだけ保存します。</p>' +
+        '<ol style="line-height:1.7"><li>GitHub の Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token</li>' +
+        '<li>Repository access は <b>Only select repositories</b> で <b>ai-toushi-assistant</b> だけを選ぶ</li>' +
+        '<li>Permissions（Repository）は <b>Contents: Read-only</b> と <b>Issues: Read and write</b> だけ</li>' +
+        '<li>作ったトークン（github_pat_ で始まる）を下に貼る</li></ol>' +
+        '<input id="aia-tok" type="password" autocomplete="off" placeholder="github_pat_..." style="width:100%;padding:10px;font-size:16px;box-sizing:border-box">' +
+        '<p id="aia-msg" style="color:#b3261e;min-height:1.5em"></p>' +
+        '<button id="aia-ok" style="padding:10px 18px;font-size:16px">保存して始める</button>' +
+        '<p style="font-size:.85em;opacity:.8">トークンはこの端末の中だけに保存され、GitHub 以外には送りません。端末をなくしたときは、GitHub でそのトークンを削除すれば使えなくなります。</p></div>';
+      document.body.appendChild(box);
+      if (message) box.querySelector("#aia-msg").textContent = message;
+      box.querySelector("#aia-ok").onclick = function () {
+        var t = box.querySelector("#aia-tok").value.trim();
+        if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(t)) { box.querySelector("#aia-msg").textContent = "トークンの形が違います（github_pat_ で始まる文字列）"; return; }
+        fetch(API, { headers: { "Authorization": "Bearer " + t } }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          localStorage.setItem(KEY, t); box.remove(); resolve();
+        }).catch(function () { box.querySelector("#aia-msg").textContent = "このトークンではリポジトリを読めませんでした。選んだリポジトリと権限を確かめてください。"; });
+      };
+    });
+  }
+
+  async function loadLatest() {
+    var r = await fetch(API + "/contents/out/latest.json?ref=main", { headers: hdr({ "Accept": "application/vnd.github.raw+json" }), cache: "no-store" });
+    if (r.status === 401 || r.status === 403) { var e = new Error("auth"); e.auth = true; throw e; }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    var text = await r.text();
+    try { localStorage.setItem(CACHE, text); } catch (x) { /* 容量不足でも続ける */ }
+    return JSON.parse(text);
+  }
+
+  C.boot = async function () {
+    if (!token()) await setup();
+    for (;;) {
+      try { C.offline = false; return await loadLatest(); }
+      catch (e) {
+        if (e.auth) { localStorage.removeItem(KEY); await setup("トークンが使えません（期限切れか権限不足）。もう一度入れてください。"); continue; }
+        var c = localStorage.getItem(CACHE);
+        if (c) { C.offline = true; return JSON.parse(c); }
+        return {};
+      }
+    }
+  };
+
+  // Issue を作り、同じ Issue に付いたコメントが来るまで待つ（数分かかる）。
+  async function viaIssue(title) {
+    var r = await fetch(API + "/issues", { method: "POST", headers: hdr({ "Content-Type": "application/json", "Accept": "application/vnd.github+json" }), body: JSON.stringify({ title: title, body: "アプリから送信" }) });
+    if (!r.ok) throw new Error("送信できませんでした（" + r.status + "）。トークンの権限（Issues: Read and write）を確かめてください。");
+    var n = (await r.json()).number;
+    for (var i = 0; i < 60; i++) {            // 5秒おきに最大5分
+      await sleep(5000);
+      var c = await fetch(API + "/issues/" + n + "/comments?per_page=5", { headers: hdr({ "Accept": "application/vnd.github+json" }), cache: "no-store" });
+      if (!c.ok) continue;
+      var list = await c.json();
+      if (list.length) return list[0].body || "";
+    }
+    throw new Error("5分待っても答えが来ませんでした。GitHub の Actions（issue-command）を確かめてください。");
+  }
+
+  // コメント末尾の隠しデータ <!--PWA:{...}--> を取り出す。無ければ、本文（エラー文など）をそのまま見せる。
+  function payload(body) {
+    var m = /<!--PWA:([\s\S]*?)-->/.exec(body);
+    if (m) { try { return JSON.parse(m[1]); } catch (e) { /* 下へ */ } }
+    throw new Error(body.replace(/<!--[\s\S]*?-->/g, "").split("\n---")[0].trim() || "答えを読み取れませんでした");
+  }
+
+  C.api = async function (path, body) {
+    var u = new URL(path, "http://x");
+    if (u.pathname === "/api/judge") {
+      var s = (u.searchParams.get("s") || "").replace(/[、，,]+/g, " ").trim();
+      return payload(await viaIssue("判定 " + s));
+    }
+    if (u.pathname === "/api/ask") {
+      var q = ((body && body.q) || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      return payload(await viaIssue("質問 " + q));
+    }
+    throw new Error("この機能は、パソコン版でだけ使えます");
+  };
+  C.esc = esc;
+})();
+
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script id="data" type="application/json">null</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById('data').textContent) || {};
+let LIVE = false;                       // 画面を出しているサーバー（app.py）があるか
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (v, d = 1) => v == null ? '—' : (v * 100).toFixed(d) + '%';
+const num = (v, d = 1) => v == null ? '—' : Number(v).toFixed(d);
+const man = v => v == null ? '—' : (Math.abs(v) >= 1e8 ? (v / 1e8).toFixed(2) + '億円' : Math.round(v / 1e4).toLocaleString() + '万円');
+const fmtRow = (v, k) => v == null ? '—' : k === 'pct' ? pct(v) : k === 'x' ? num(v) + '倍' : num(v, 0);
+const DISC = 'AIの分析は投資助言ではありません。数値は yfinance 由来で誤りを含むことがあります。売買の判断は公式IR・証券会社の情報で確認し、自己責任で行ってください。';
+
+const CLOUD = window.CLOUD || null;          // スマホアプリ（PWA）版：GitHub の記録を読み、判定・質問は Issue 経由
+const ALL_TABS = [['today','今日のチェック'],['pick','買い候補・タイミング'],['design','① 設計と試算'],['risk','② 減配リスク'],['pdf','③ 決算PDF'],['cmp','④ 比較'],['devil','⑤ 買わない理由'],['swing','週・月トレ'],['journal','売買ノート'],['ask','AIに質問'],['verify','検証（当たるのか）']];
+const TABS = CLOUD ? ALL_TABS.filter(t => ['today', 'pick', 'design', 'swing', 'ask', 'verify'].includes(t[0])) : ALL_TABS;
+const tabsEl = $('#tabs');
+TABS.forEach(([id, label], i) => {
+  const b = document.createElement('button'); b.textContent = label; b.setAttribute('role', 'tab'); b.dataset.id = id;
+  b.onclick = () => show(id); tabsEl.append(b);
+});
+function show(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 't-' + id));
+  tabsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.id === id));
+  history.replaceState(null, '', '#' + id);
+}
+
+// ---------------------------------------------------------------- 部品
+function gauge(level) {
+  if (level == null) return '<span class="note">判定不能</span>';
+  const col = ['', 'var(--r2)', 'var(--r2)', 'var(--r3)', 'var(--r4)', 'var(--r5)'][level];
+  let h = '<span class="gauge" aria-hidden="true">';
+  for (let i = 1; i <= 5; i++) h += `<i style="background:${i <= level ? col : 'var(--r1)'}"></i>`;
+  return h + `</span> <span class="lv lv${level}">${level}</span>`;
+}
+function banner(msg) { return `<div class="warn">${msg}</div>`; }
+function needLive() { return LIVE ? '' : banner('この画面は保存されたレポートです。銘柄を入力して調べるには、<b>起動.bat</b>（app.py）でアプリを開いてください。'); }
+const tip = $('#tip');
+function showTip(html, ev) { tip.innerHTML = html; tip.style.display = 'block'; const w = tip.offsetWidth; tip.style.left = Math.min(ev.clientX + 14, innerWidth - w - 8) + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+
+// 折れ線（複数）。series=[{name,color,pts:[y...],dash}] xs=[ラベル]
+function lineChart(el, xs, series, o = {}) {
+  const W = 760, H = o.h || 280, L = 56, R = 110, T = 12, B = 26;
+  const all = series.flatMap(s => s.pts).concat(o.band ? o.band.flat() : []).filter(v => v != null);
+  let lo = o.zero ? 0 : Math.min(...all), hi = Math.max(...all); if (hi === lo) hi = lo + 1;
+  const X = i => L + (W - L - R) * i / (xs.length - 1), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label || '推移グラフ')}">`;
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (hi - lo) * k / 4, y = Y(v);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${esc(o.yfmt ? o.yfmt(v) : v.toFixed(0))}</text>`;
+  }
+  const step = Math.ceil(xs.length / 6);
+  xs.forEach((x, i) => { if (i % step === 0) svg += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${esc(x)}</text>`; });
+  if (o.band) svg += `<path d="${o.band.map((p, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(p[1])).join('')}${[...o.band].reverse().map((p, j) => 'L' + X(o.band.length - 1 - j) + ' ' + Y(p[0])).join('')}Z" fill="${series[0].color}" opacity=".13"/>`;
+  series.forEach(s => {
+    const d = s.pts.map((v, i) => v == null ? '' : (i && s.pts[i - 1] != null ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round"/>`;
+  });
+  // 右端の直接ラベル（重ならないよう縦にずらす）
+  const ends = series.map(s => ({ s, y: Y(s.pts[s.pts.length - 1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  ends.forEach(e => svg += `<text x="${W - R + 6}" y="${e.y + 4}" style="fill:var(--ink)">${esc(e.s.name)}</text>`);
+  svg += `<line id="cx" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink2)" stroke-dasharray="3 3" style="display:none"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/></svg>`;
+  el.innerHTML = svg;
+  const hit = $('#hit', el), cx = $('#cx', el);
+  const sv = el.querySelector('svg');
+  hit.onmousemove = ev => {
+    const r = sv.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(xs.length - 1, Math.round((px - L) / (W - L - R) * (xs.length - 1))));
+    cx.setAttribute('x1', X(i)); cx.setAttribute('x2', X(i)); cx.style.display = '';
+    showTip(`<b>${esc(xs[i])}</b><br>` + series.map(s => `<span style="color:${s.color}">●</span> ${esc(s.name)}: ${esc(o.yfmt ? o.yfmt(s.pts[i]) : s.pts[i])}`).join('<br>'), ev);
+  };
+  hit.onmouseleave = () => { cx.style.display = 'none'; hideTip(); };
+}
+const COL = ['var(--s1)', 'var(--s2)', 'var(--s3)'];
+
+async function api(path, body) {
+  if (CLOUD) return CLOUD.api(path, body);
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+function runner(btn, out, fn) {
+  btn.onclick = async () => {
+    btn.disabled = true; out.innerHTML = '<p class="spin">取得して分析中…（初回は財務データの取得で20〜60秒かかります）</p>';
+    try { out.innerHTML = await fn(); } catch (e) { out.innerHTML = `<div class="err">うまくいきませんでした: ${esc(e.message)}</div>`; }
+    btn.disabled = false;
+  };
+}
+function aiBox(ai, err, render) {
+  if (ai) return `<h3>AIの解説 <span class="pill">${esc(ai._model || '')}</span></h3>` + render(ai);
+  return `<div class="warn">AIの解説なし: ${esc(err || 'キー未設定')}。上の数字はAIなしでも出ています。</div>`;
+}
+
+// ---------------------------------------------------------------- 今日
+let tagFilter = 'すべて';
+function sentLine(r) {
+  const it = ((D.sentiment || {}).items || {})[r.symbol];
+  if (!it) return '';
+  const cls = it.score > 0 ? 'sp' + it.score : it.score < 0 ? 'sm' + (-it.score) : 's0';
+  return `<div class="facts"><span>ニュースのAI採点 <span class="sent ${cls}">${it.score > 0 ? '+' : ''}${it.score}</span> <span class="note">${esc(it.reason)}</span></span></div>`;
+}
+function stockCard(r) {
+  const lv = r.level, reasons = r.items.filter(i => i.points >= 2);
+  const bar = lv == null ? 'var(--line)' : lv >= 4 ? 'var(--r5)' : lv === 3 ? 'var(--r3)' : 'var(--r2)';
+  return `<div class="stock" style="border-left-color:${bar}">
+    <div class="top"><div><b class="nm">${esc(r.name)}</b><div class="note">${esc(r.symbol)}${r.latest_fy ? '・' + esc(r.latest_fy) + '期' : ''} ${(r.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(' ')}</div></div><div class="risk">${gauge(lv)}<div class="rl">${esc(r.label)}</div></div></div>
+    <div class="facts"><span>配当利回り <b>${pct(r.yield)}</b></span>${r.dash ? `<span>ダッシュボードのAI <b>${esc(r.dash.recommendation)}</b>（スコア${esc(r.dash.score)}）</span>` : ''}</div>
+    ${sentLine(r)}
+    ${reasons.length ? '<ul class="why">' + reasons.map(i => `<li>${esc(i.note)}</li>`).join('') + '</ul>' : '<div class="note ok">大きな懸念は見つかっていません</div>'}
+  </div>`;
+}
+function renderToday() {
+  const el = $('#t-today');
+  if (!D.rows) { el.innerHTML = '<div class="card">まだ日次チェックを実行していません。<code>python daily.py</code> を実行してください。</div>'; return; }
+  const rows = D.rows, danger = rows.filter(r => r.level >= 4), mid = rows.filter(r => r.level === 3);
+  const conflicts = D.alerts.filter(a => a.conflict).length;
+  const br = D.brief;
+  let h = '';
+  if (br) {
+    h += `<div class="card brief"><h2>朝のAIブリーフ <span class="pill">${br.by_ai ? 'AIがまとめた' : 'AIなし・ルールで作成'}</span></h2><div class="hl">${esc(br.headline)}</div>`;
+    if ((br.bullets || []).length) h += '<ul>' + br.bullets.map(b => `<li>${esc(b.text)}<span class="src">${esc(b.source || '')}</span></li>`).join('') + '</ul>';
+    if ((br.todo || []).length) h += '<h3>今日確認すること</h3><ul>' + br.todo.map(t => `<li>☐ ${esc(t)}</li>`).join('') + '</ul>';
+    if (br.ai_error) h += `<p class="note">AIが使えなかったため、ルールで作りました（${esc(br.ai_error)}）</p>`;
+    h += '</div>';
+  }
+  h += `<div class="tiles">
+    <div class="tile"><span>調べた銘柄</span><b>${rows.length}</b></div>
+    <div class="tile ${danger.length ? 'hot' : ''}"><span>気をつけたい（点4〜5）</span><b>${danger.length}</b></div>
+    <div class="tile"><span>中くらい（点3）</span><b>${mid.length}</b></div>
+    <div class="tile ${conflicts ? 'hot' : ''}"><span>食い違い・悪材料ニュース</span><b>${conflicts}</b></div></div>`;
+  if (D.alerts.length) {
+    h += '<div class="card"><h2>まず見るところ</h2><p class="sub">点が上がった・基準以上・ダッシュボードのAIと食い違う銘柄です。</p>';
+    D.alerts.forEach(a => {
+      const why = a.items.filter(i => i.points >= 2).map(i => esc(i.note));
+      h += `<div class="scen"><b>${esc(a.name)}</b> <span class="note">${esc(a.symbol)}</span> ${(a.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(' ')}<br>${gauge(a.level)} <b>${esc(a.label)}</b>${a.before ? ` <span class="note">（前回 点${a.before}）</span>` : ''}${a.conflict ? `<div class="warn">${esc(a.conflict)}</div>` : ''}${why.length ? '<div class="note" style="margin-top:4px">理由: ' + why.join(' / ') + '</div>' : ''}${a.ai ? `<div style="margin-top:4px">AI: ${esc(a.ai.summary)}</div>` : ''}</div>`;
+    });
+    h += '</div>';
+  } else h += '<div class="card"><h2>お知らせなし</h2><p class="sub">基準を超えた銘柄・悪化した銘柄はありません。</p></div>';
+  const imp = (D.disclosures || []).filter(d => d.important), oth = (D.disclosures || []).filter(d => !d.important);
+  if (imp.length || oth.length) {
+    h += `<div class="card"><h2>新しい適時開示（東証TDnet）</h2><p class="sub">決算短信・業績や配当予想の修正は、AIがPDFを読んで要約します（要約は原文で必ず確認）。情報源は非公式のAPIです。</p>`;
+    imp.forEach(d => {
+      const c = d.summary;
+      h += `<div class="disc"><b>${esc(d.name)}</b> <span class="pill">${esc(d.kind)}</span> <span class="note">${esc(d.date)}</span><br>${esc(d.title)}`;
+      if (c) h += `<div style="margin-top:4px"><b>AI要約:</b> 結論 <b>${esc(c.verdict)}</b>（${esc(c.verdict_reason)}）<br>配当・優待: ${esc(c.dividend)}<br>通期予想: ${esc(c.guidance)}${c.mismatch ? `<div class="warn">実データとの食い違い: ${esc(c.mismatch)}</div>` : ''}</div>`;
+      else if (d.summary_error) h += `<div class="note">AI要約なし: ${esc(d.summary_error)}</div>`;
+      h += `<div><a href="${esc(d.url)}" target="_blank" rel="noopener">原文PDFを開く</a></div></div>`;
+    });
+    if (oth.length) h += `<p class="note">そのほか ${oth.length}件: ` + oth.slice(0, 6).map(d => esc(d.name + '「' + d.title.slice(0, 20) + '」')).join(' / ') + '</p>';
+    h += '</div>';
+  }
+  const tags = ['すべて', '保有', '高配当リスト', 'ウォッチ'];
+  h += `<div class="chips" role="group" aria-label="絞り込み">${tags.map(t => `<button class="chip" aria-pressed="${t === tagFilter}" data-tag="${t}">${t}</button>`).join('')}</div>`;
+  const view = rows.filter(r => tagFilter === 'すべて' || (r.tags || []).includes(tagFilter));
+  const groups = [['気をつけたい（点4〜5）', r => r.level >= 4], ['中くらい（点3）', r => r.level === 3], ['安心寄り（点1〜2）', r => r.level != null && r.level <= 2], ['判定できなかった', r => r.level == null]];
+  groups.forEach(([title, f]) => {
+    const g = view.filter(f).sort((x, y) => (y.level ?? 0) - (x.level ?? 0));
+    if (g.length) h += `<h3 class="gh">${title} <span class="note">${g.length}銘柄</span></h3><div class="cards">${g.map(stockCard).join('')}</div>`;
+  });
+  h += '<p class="note">点は決算の実数からのルール計算です（5が高リスク）。ただし過去の検証では、減配を言い当てる力は弱めでした。くわしくは「検証」タブ。</p>';
+  el.innerHTML = h;
+  el.querySelectorAll('.chip').forEach(b => b.onclick = () => { tagFilter = b.dataset.tag; renderToday(); });
+  if (D.ai_note) el.insertAdjacentHTML('beforeend', banner('AI解説の一部は省略: ' + esc(D.ai_note)));
+}
+
+// ---------------------------------------------------------------- 買い候補・タイミング
+const GCLS = { '検討優先度 高': 'g-high', '検討優先度 中': 'g-mid', '優先度 低': 'g-low', '下落トレンド（慎重に）': 'g-wait', '財務に注意': 'g-warn' };
+function spark(sp) {
+  if (!sp) return '';
+  const W = 520, H = 110, n = sp.c.length, all = [...sp.c, ...sp.m50.filter(v => v != null), ...sp.m200.filter(v => v != null)];
+  const lo = Math.min(...all), hi = Math.max(...all), X = i => 4 + (W - 8) * i / (n - 1), Y = v => 6 + (H - 12) * (1 - (v - lo) / (hi - lo || 1));
+  const path = (arr, col, w, dash) => { const d = arr.map((v, i) => v == null ? '' : (i && arr[i - 1] != null ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(''); return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''} stroke-linejoin="round"/>`; };
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="直近1年の株価と50日線・200日線">${path(sp.m200, 'var(--s3)', 1.6, true)}${path(sp.m50, 'var(--s2)', 1.6, true)}${path(sp.c, 'var(--s1)', 2)}</svg><div class="legend"><span style="--c:var(--s1)">株価</span><span style="--c:var(--s2)">50日線</span><span style="--c:var(--s3)">200日線</span></div>`;
+}
+function judgeCard(r, c) {
+  const cur = r.currency === 'JPY' ? '円' : r.currency === 'USD' ? 'ドル' : (r.currency || '');
+  const num2 = v => v == null ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: v < 100 ? 2 : 0 });
+  let h = `<div class="pick"><div class="head"><div><b style="font-size:18px">${esc(r.name)}</b> <span class="note">${esc(r.symbol)}・${r.market === 'JP' ? '日本株' : '米国株'}・${num2(r.price)}${esc(cur)}</span> ${(r.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(' ')}<div style="margin-top:4px"><span class="grade ${GCLS[r.grade] || 'g-low'}">${esc(r.grade)}</span> <span class="pill">買いやすさ: ${esc(r.label || '—')}</span></div></div><div class="score">${r.total}<small> / 100</small></div></div>`;
+  if (r.advice) h += `<p style="margin:8px 0 4px">${esc(r.advice)}</p>`;
+  if ((r.flags || []).length) h += '<div class="flags">' + r.flags.map(f => `<span>⚠ ${esc(f)}</span>`).join('') + '</div>';
+  if (c) {
+    h += `<div class="scen" style="border-color:var(--accent);background:transparent"><b>AIの総合判断</b>: ${esc(c.verdict)}<br>${(c.pros || []).map(x => `<span style="color:var(--good)">＋ ${esc(x)}</span>`).join('<br>')}${(c.cons || []).length ? '<br>' : ''}${(c.cons || []).map(x => `<span style="color:var(--bad)">－ ${esc(x)}</span>`).join('<br>')}<br><span class="note">タイミング: ${esc(c.timing)}　待つ条件: ${esc(c.wait_if)}</span></div>`;
+  }
+  h += '<div class="twocol"><div><h3>点数の内訳（重み付き平均）</h3>' + Object.values(r.components).map(x => `<div class="cmp"><span>${esc(x.name)} <span class="note">×${Math.round(x.weight * 100)}%</span></span><div class="bar"><i style="width:${x.score}%"></i></div><b>${x.score}</b><span class="nt">${esc(x.note)}</span></div>`).join('') + '</div>';
+  h += `<div><h3>直近1年の値動き</h3>${spark(r.spark)}`;
+  if ((r.plan || []).length) h += '<h3>分けて買うなら（目安）</h3><table style="min-width:0"><tbody>' + r.plan.map(p => `<tr><td>${esc(p.when)}</td><td class="n">${p.share ? Math.round(p.share * 100) + '%' : '—'}</td><td class="n">${p.price ? num2(p.price) : ''}</td></tr>`).join('') + '</tbody></table><p class="note">価格は50日線・200日線から出した目安で、指値の指示ではありません。</p>';
+  if (r.earnings) h += `<p class="note">次の決算日（推定）: ${esc(r.earnings)}</p>`;
+  return h + '</div></div></div>';
+}
+function btSummary() {
+  const bt = D.timing_bt; if (!bt) return '<p class="note">タイミング判定の過去検証はまだありません（python backtest_timing.py）。</p>';
+  let h = `<p class="sub">各月末に全銘柄をラベル付けし、20営業日後に「ベンチマーク（日本株はTOPIX連動ETF、米国株はSPY）に勝ったか」を調べました（${esc(bt.generated)}）。月ごとに平均してから集計しています。</p>`;
+  let anySig = false;
+  bt.markets.forEach(m => {
+    h += `<h3>${esc(m.market)}（${m.n_symbols}銘柄・${esc(m.period[0])}〜${esc(m.period[1])}）</h3><table style="min-width:0"><thead><tr><th>ラベル</th><th class="n">件数</th><th class="n">20日後の超過リターン平均</th><th class="n">勝率</th><th class="n">t値</th></tr></thead><tbody>`;
+    ['押し目', '上昇中', '過熱', '様子見', '下落中', '全体'].forEach(l => {
+      const v = (m.labels[l] || {})['20']; if (!v) return;
+      if (v.t != null && Math.abs(v.t) >= 2) anySig = true;
+      h += `<tr><td>${l}</td><td class="n">${v.n}</td><td class="n">${pct(v.mean_excess, 2)}</td><td class="n">${pct(v.hit, 0)}</td><td class="n">${v.t == null ? '—' : v.t.toFixed(1)}</td></tr>`;
+    });
+    h += '</tbody></table>';
+  });
+  const better = bt.markets.map(m => { const a = (m.labels['押し目'] || {})['20'], t = (m.labels['全体'] || {})['20']; return a && t && a.mean_excess > t.mean_excess; });
+  return h + banner('<b>読み方:</b> ' + (better.every(x => x) ? '押し目は両市場で全体を上回りました。ただし差が小さいので、' : '「押し目が有利」「下落中が不利」という期待どおりの差は出ていません（日本株は押し目が全体を下回り、米国株は200日線の下の「様子見」が逆に上回りました）。') + 'タイミングのラベルは未来を当てる道具としては使えません。<b>高値づかみを避け、分けて買うための目安</b>として使い、点数への重みも5%に下げています。今も上場している大型株だけの検証（生き残りの偏り）で、手数料・税金は引いていません。');
+}
+function renderPick() {
+  const el = $('#t-pick'), S = D.screen;
+  let h = `<div class="card"><h2>日本株・米国株の総合判断と買うタイミング</h2><p class="sub">財務の安全度30%・割安度20%・成長15%・ダッシュボードのAI判定15%・ニュースのAI採点10%・トレンド5%・タイミング5%を合わせた「検討の優先順位」です。トレンドとタイミングの重みが小さいのは、過去検証で効果が確認できなかったためです（下の検証参照）。<b>上がることの予測でも、買えという指示でもありません</b>。内訳をすべて出すので、納得できない点は自分で外して考えてください。</p></div>`;
+  h += `<div class="card"><h2>購入を検討している銘柄を判定する</h2>${needLive()}<div class="row"><div style="flex:1;min-width:220px"><label>銘柄コード（日本株は4桁、米国株はティッカー。5つまで・カンマ区切り）</label><input type="text" id="pk-syms" style="width:100%" placeholder="例: 7203, 8058, NVDA, AAPL" value="${esc(localStorage.getItem('considering') || '')}"></div><button class="btn" id="pk-go" ${LIVE ? '' : 'disabled'}>判定する</button></div><div id="pk-out"></div></div>`;
+  if (!S) { el.innerHTML = h + '<div class="card">まだスクリーニングしていません。<code>python daily.py</code> か <code>python screen.py</code> を実行してください。</div>'; wirePick(); return; }
+  h += `<div class="card"><h2>このタイミング判定は、過去に効いたのか</h2>${btSummary()}</div>`;
+  const com = S.commentary || {};
+  h += `<div class="chips" id="pk-f">${['すべて', '検討優先度 高', '押し目のみ', '保有・検討中'].map(t => `<button class="chip" aria-pressed="${t === pickFilter}" data-f="${t}">${t}</button>`).join('')}</div>`;
+  const keep = r => pickFilter === 'すべて' || (pickFilter === '検討優先度 高' && r.grade === '検討優先度 高') || (pickFilter === '押し目のみ' && r.label === '押し目') || (pickFilter === '保有・検討中' && (r.tags || []).some(t => ['保有', '検討中'].includes(t)));
+  [['JP', '日本株'], ['US', '米国株']].forEach(([mk, title]) => {
+    const list = S.items.filter(r => r.market === mk && keep(r)).slice(0, 10);
+    h += `<h3 class="gh">${title}：総合スコア上位 <span class="note">（${S.n_total ? '全' + S.n_total + '銘柄から' : ''}）</span></h3>` + (list.map(r => judgeCard(r, com[r.symbol])).join('') || '<p class="note">条件に合う銘柄がありません。</p>');
+  });
+  h += `<p class="note">スコアは ${esc(S.generated)} 時点。AIコメントは上位銘柄のみ${S.commentary_error ? '（AIが使えなかったため省略）' : ''}。${esc(DISC)}</p>`;
+  el.innerHTML = h; wirePick();
+  el.querySelectorAll('#pk-f .chip').forEach(b => b.onclick = () => { pickFilter = b.dataset.f; renderPick(); });
+}
+let pickFilter = 'すべて';
+function wirePick() {
+  const btn = $('#pk-go'); if (!btn) return;
+  runner(btn, $('#pk-out'), async () => {
+    const v = $('#pk-syms').value.trim(); localStorage.setItem('considering', v);
+    const r = await api('/api/judge?s=' + encodeURIComponent(v));
+    return (r.ai_error ? `<div class="warn">AIコメントなし: ${esc(r.ai_error)}</div>` : '') + r.items.map(x => judgeCard(x, (r.commentary || {})[x.symbol])).join('') + `<p class="note">${esc(DISC)}</p>`;
+  });
+}
+
+// ---------------------------------------------------------------- ① 設計
+let curPat = 0, mcMode = 'cons';
+function renderDesign() {
+  const el = $('#t-design'), P = D.portfolio;
+  if (!P) { el.innerHTML = '<div class="card">データなし</div>'; return; }
+  const pats = P.patterns;
+  let h = `<div class="card"><h2>3つの型を、実際の過去の値動きで試す</h2><p class="sub">条件: ${esc(D.profile.age)}・毎月${(P.monthly / 1e4)}万円・${P.years}年・${esc(D.profile.policy)}。使った期間は ${esc(P.start)} 〜 ${esc(P.end)}（全部のETFがそろう期間）。配当込みの円建ての値動きです。</p>`;
+  h += '<table><thead><tr><th>型</th><th>配分</th><th class="n">年率</th><th class="n">最大の下落</th><th class="n">最悪の1年</th><th class="n">積立の結果</th></tr></thead><tbody>';
+  pats.forEach((p, i) => {
+    const w = Object.entries(p.weights).map(([k, v]) => `${esc(P.assets[k] || k)} ${v}%`).join('<br>');
+    h += `<tr><td><b style="color:${p.is_bench ? 'var(--ink2)' : COL[i]}">${esc(p.name)}</b></td><td class="note">${w}</td><td class="n">${pct(p.cagr)}</td><td class="n">${pct(p.mdd)}</td><td class="n">${pct(p.worst12m)}</td><td class="n">${man(p.dca.contributed)} → <b>${man(p.dca.final)}</b></td></tr>`;
+  });
+  h += '</tbody></table>';
+  h += banner('<b>この表は「過去約' + ((new Date(P.end) - new Date(P.start)) / 3.156e10).toFixed(1) + '年」の結果で、ほぼ上げ相場です。</b>年率の高さは将来の約束ではありません。リスクは「最大の下落」と「最悪の1年」で見てください。');
+  h += '<h3>毎月の積立の評価額（過去の再現）</h3><div class="legend">' + pats.map((p, i) => `<span style="--c:${p.is_bench ? 'var(--bench)' : COL[i]}">${esc(p.name)}</span>`).join('') + '<span style="--c:var(--ink2)">元本</span></div><div class="chart" id="c-dca"></div>';
+  h += '<h3>15年後はどれくらい振れるか（試算）</h3><div class="row"><div><label>型</label><select id="selpat">' + pats.filter(p => !p.is_bench).map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('') + '</select></div><div><label>前提</label><select id="selmc"><option value="cons">控えめ（平均を割り引く）</option><option value="hist">過去のまま</option></select></div></div><div id="mc-note" class="note"></div><div class="chart" id="c-mc"></div><div id="mc-tab"></div></div>';
+  el.innerHTML = h;
+  const dates = pats[0].dca.path.map(x => x[0]);
+  const ser = pats.map((p, i) => ({ name: p.name, color: p.is_bench ? 'var(--bench)' : COL[i], pts: p.dca.path.map(x => Math.round(x[1] / 1e4)), dash: p.is_bench }));
+  ser.push({ name: '元本', color: 'var(--ink2)', pts: pats[0].dca.path.map(x => Math.round(x[2] / 1e4)), dash: true });
+  lineChart($('#c-dca'), dates, ser, { yfmt: v => Math.round(v).toLocaleString() + '万円', label: '積立評価額の推移', zero: true });
+  const draw = () => {
+    const p = pats[+$('#selpat').value], mode = $('#selmc').value, m = mode === 'cons' && p.mc_cons ? p.mc_cons : p.mc;
+    const ys = m.paths[50].map((_, i) => i + '年');
+    lineChart($('#c-mc'), ys, [{ name: '中央', color: COL[+$('#selpat').value], pts: m.paths[50].map(v => v / 1e4) }, { name: '元本', color: 'var(--ink2)', dash: true, pts: ys.map((_, i) => P.monthly * 12 * i / 1e4) }],
+      { yfmt: v => Math.round(v).toLocaleString() + '万円', band: m.paths[10].map((v, i) => [m.paths[10][i] / 1e4, m.paths[90][i] / 1e4]), label: '15年試算（10〜90%の帯と中央）', zero: true });
+    $('#mc-note').textContent = mode === 'cons' ? `過去の「ぶれ方」はそのままに、平均の年率を ${(p.assumed * 100).toFixed(1)}% に割り引いた試算（config.yaml の assumed_return）。帯は下位10%〜上位10%。` : '過去約6年の上げ相場の平均をそのまま使った試算。楽観的です。';
+    $('#mc-tab').innerHTML = `<table><tbody><tr><th>下位10%</th><th>中央</th><th>上位10%</th><th>元本割れ</th><th>元本</th></tr><tr><td>${man(m.p10)}</td><td><b>${man(m.p50)}</b></td><td>${man(m.p90)}</td><td>${pct(m.loss_prob)}</td><td>${man(P.monthly * 12 * P.years)}</td></tr></tbody></table><p class="note">標本は約6年で、リーマン級の下落を含みません。実際の下振れはこの帯より大きくなりえます。</p>`;
+  };
+  $('#selpat').onchange = $('#selmc').onchange = draw; draw();
+}
+
+// ---------------------------------------------------------------- ② 減配リスク
+function renderRisk() {
+  const el = $('#t-risk');
+  el.innerHTML = `<div class="card"><h2>危険な高配当株を見抜く：減配リスク診断</h2><p class="sub">決算の実数（配当性向・FCF・利益の勢い・業績のブレ・借入・減配の前科）からルールで点を付け、AIが読み解きます。AIに点を付けさせないので毎回同じ結果です。</p>${needLive()}<div class="row"><div><label>銘柄コード（例 8316）</label><input type="text" id="r-sym" value="8316"></div><button class="btn" id="r-go" ${LIVE ? '' : 'disabled'}>診断する</button></div><div id="r-out"></div></div>`;
+  runner($('#r-go'), $('#r-out'), async () => {
+    const r = await api('/api/cutrisk?s=' + encodeURIComponent($('#r-sym').value));
+    const d = r.diag; let h = `<h3 style="margin-top:6px">${esc(d.name)} <span class="note">${esc(d.symbol)}・${esc(d.sector || '')}</span></h3><p style="font-size:22px;margin:4px 0">${gauge(d.level)} <b>${esc(d.label)}</b></p><p class="note">株価 ${num(d.price, 0)}・配当利回り ${pct(d.yield)}・最新決算期 ${esc(d.latest_fy || '—')}</p>`;
+    h += '<table><thead><tr><th>項目</th><th class="n">点</th><th>実数</th></tr></thead><tbody>' + d.items.map(i => `<tr><td>${esc(i.name)}</td><td class="n">${i.points}/${i.max}</td><td>${esc(i.note)}</td></tr>`).join('') + '</tbody></table>';
+    h += '<h3>決算の推移</h3><table><thead><tr><th>決算期</th><th class="n">売上</th><th class="n">営業利益</th><th class="n">純利益</th><th class="n">1株配当</th></tr></thead><tbody>' + d.history.map(x => `<tr><td>${esc(x.fy)}</td><td class="n">${man(x.revenue)}</td><td class="n">${man(x.op)}</td><td class="n">${man(x.ni)}</td><td class="n">${x.dps == null ? '—' : num(x.dps)}</td></tr>`).join('') + '</tbody></table>';
+    h += aiBox(r.ai, r.ai_error, a => `<p>${esc(a.summary)}</p><b>次の決算で見る点</b><ul>${(a.watch || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul><p class="note">${esc(a.caveat)}</p>`);
+    return h + `<p class="note">${esc(DISC)}</p>`;
+  });
+}
+
+// ---------------------------------------------------------------- ③ PDF
+function renderPdf() {
+  const el = $('#t-pdf');
+  el.innerHTML = `<div class="card"><h2>決算短信PDFの3行要約＋本音チェック</h2><p class="sub">PDFをそのまま渡します（20MBまで）。銘柄コードを入れると、yfinanceの数字とPDFの食い違いも調べます。</p>${needLive()}<div class="row"><div><label>決算短信PDF</label><input type="file" id="p-file" accept="application/pdf"></div><div><label>銘柄コード（任意）</label><input type="text" id="p-sym" placeholder="例 8058"></div><button class="btn" id="p-go" ${LIVE ? '' : 'disabled'}>要約する</button></div><div id="p-out"></div></div>`;
+  runner($('#p-go'), $('#p-out'), async () => {
+    const f = $('#p-file').files[0]; if (!f) throw new Error('PDFを選んでください');
+    if (f.size > 20e6) throw new Error('20MBを超えています');
+    const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(',')[1]); fr.readAsDataURL(f); });
+    const r = await api('/api/earnings', { pdf_b64: b64, symbol: $('#p-sym').value });
+    const c = r.result, cls = { '良い': 'good', '普通': 'warn', '悪い': 'bad' }[c.verdict] || 'warn';
+    let h = `<h3 style="margin-top:6px">${esc(c.company)} <span class="note">${esc(c.period)}</span></h3><p style="font-size:20px"><b style="color:var(--${cls})">結論: ${esc(c.verdict)}</b> <span class="note">${esc(c.verdict_reason)}</span></p>`;
+    h += '<h3>注目すべき変化</h3><ol>' + (c.changes || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ol>';
+    h += `<dl class="kv"><dt>配当・優待</dt><dd>${esc(c.dividend)}</dd><dt>通期予想</dt><dd>${esc(c.guidance)}</dd></dl>`;
+    h += '<h3>経営陣が懸念しているリスク</h3><ul>' + (c.risks || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    if ((c.numbers || []).length) h += '<table><tbody>' + c.numbers.map(n => `<tr><td>${esc(n.label)}</td><td>${esc(n.value)}</td></tr>`).join('') + '</tbody></table>';
+    if (c.mismatch) h += `<div class="warn">実データとの食い違い: ${esc(c.mismatch)}</div>`;
+    return h + `<p class="note">${esc(DISC)}（モデル: ${esc(c._model || '')}）</p>`;
+  });
+}
+
+// ---------------------------------------------------------------- ④ 比較
+function renderCmp() {
+  const el = $('#t-cmp'), c = D.compare || ['8058', '8031'];
+  el.innerHTML = `<div class="card"><h2>迷ったときの徹底比較表</h2><p class="sub">数字の行は実データから計算し、良い方を緑で示します。強み・弱み・向く人はAIの記述です。</p>${needLive()}<div class="row"><div><label>銘柄A</label><input type="text" id="c-a" value="${esc(c[0])}"></div><div><label>銘柄B</label><input type="text" id="c-b" value="${esc(c[1])}"></div><button class="btn" id="c-go" ${LIVE ? '' : 'disabled'}>比較する</button></div><div id="c-out"></div></div>`;
+  runner($('#c-go'), $('#c-out'), async () => {
+    const r = await api(`/api/compare?a=${encodeURIComponent($('#c-a').value)}&b=${encodeURIComponent($('#c-b').value)}`);
+    let h = `<table><thead><tr><th>項目</th><th class="n">${esc(r.a.name)}</th><th class="n">${esc(r.b.name)}</th></tr></thead><tbody>`;
+    r.rows.forEach(x => h += `<tr><td>${esc(x.label)}</td><td class="n ${x.win === 'a' ? 'win' : ''}">${fmtRow(x.a, x.kind)}${x.win === 'a' ? ' ◀' : ''}</td><td class="n ${x.win === 'b' ? 'win' : ''}">${fmtRow(x.b, x.kind)}${x.win === 'b' ? ' ◀' : ''}</td></tr>`);
+    h += '</tbody></table><p class="note">◀ はその行で良い方。「良い」は単純な大小で、業種の違いは考慮していません。</p>';
+    h += aiBox(r.ai, r.ai_error, a => `<table><tbody>${[['事業の強み', a.a_strength, a.b_strength], ['最大の弱点', a.a_weakness, a.b_weakness], ['向く投資スタイル', a.suits_a, a.suits_b]].map(x => `<tr><td>${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table><p><b>安定性:</b> ${esc(a.stability)}</p><p><b>一言:</b> ${esc(a.one_line)}</p>`);
+    return h + `<p class="note">${esc(DISC)}</p>`;
+  });
+}
+
+// ---------------------------------------------------------------- ⑤ 悪魔の代弁者
+function renderDevil() {
+  const el = $('#t-devil');
+  el.innerHTML = `<div class="card"><h2>買わない理由：悪魔の代弁者</h2><p class="sub">いいなと思った銘柄ほど、止める側の意見を先に聞きます。実データの懸念点・最近の見出し・AIのシナリオを並べます。</p>${needLive()}<div class="row"><div><label>銘柄コード</label><input type="text" id="d-sym" value="7203"></div><button class="btn" id="d-go" ${LIVE ? '' : 'disabled'}>止めてもらう</button></div><div id="d-out"></div></div>`;
+  runner($('#d-go'), $('#d-out'), async () => {
+    const r = await api('/api/devil?s=' + encodeURIComponent($('#d-sym').value));
+    const m = r.metrics;
+    let h = `<h3 style="margin-top:6px">${esc(m.name)} <span class="note">${esc(m.symbol)}</span> ${gauge(r.risk.level)}</h3>`;
+    h += '<h3>データが示す懸念</h3>' + (r.flags.length ? '<ul>' + r.flags.map(f => `<li>${esc(f)}</li>`).join('') + '</ul>' : '<p class="note">数字の上では目立った懸念はありません（それでも死角はあります。下のAIの指摘を読んでください）。</p>');
+    h += aiBox(r.ai, r.ai_error, a => (a.scenarios || []).map((s, i) => `<div class="scen"><b>${i + 1}. ${esc(s.title)}</b> <span class="pill">起こりやすさ: ${esc(s.likelihood)}</span><br>${esc(s.why)}<div class="note">根拠: ${esc(s.evidence)}<br>気づく指標: ${esc(s.watch)}</div></div>`).join('') + `<p><b>見落としがちな死角:</b> ${esc(a.blind_spot)}</p><p><b>この懸念が消える条件:</b> ${esc(a.would_change_mind)}</p>`);
+    if (r.news.length) h += '<h3>最近の見出し（Google ニュース）</h3><ul class="note">' + r.news.map(n => `<li>${esc(n.title)} <span class="pill">${esc(n.date)}</span></li>`).join('') + '</ul>';
+    return h + `<p class="note">${esc(DISC)}</p>`;
+  });
+}
+
+// ---------------------------------------------------------------- 週・月トレ
+function renderSwing() {
+  const el = $('#t-swing'), W = D.swing;
+  let h = `<div class="card"><h2>週・月単位のトレード（値動きの激しいAI関連株）</h2>
+  <div class="warn"><b>先に知っておくこと</b><br>・個人の短期売買は、平均すると手数料を引いて負けるという研究が多い（台湾の全取引記録では、デイトレーダー全体の損益は15年連続でマイナス。<a href="https://faculty.haas.berkeley.edu/odean/papers/day%20traders/day%20trading%20and%20learning%20110217.pdf" target="_blank" rel="noopener">Barber他</a>）。週・月単位だけを調べた研究は見つかっていないので、これは間接的な根拠です。<br>・この道具のタイミング判定も、20営業日後では「効く」と確認できませんでした（「買い候補」タブの検証）。<br>・だから <b>ここでは当てる道具は出さず、「1回でいくらまで失うか」から金額を決める道具</b>を出します。</div></div>`;
+  if (!W) { el.innerHTML = h + '<div class="card">まだデータがありません（daily.py を実行）。</div>'; return; }
+  h += `<div class="card"><h2>AI関連株はこれだけ動く</h2><p class="sub">${esc(W.period[0])}〜${esc(W.period[1])}の実際の値動き（${W.universe_n}銘柄）。「90%の週（月）はこの幅以内」は、過去の週・月の変化の絶対値の90%点です。</p>
+  <table><thead><tr><th>銘柄</th><th class="n">年率の値動き（直近60日）</th><th class="n">1日の平均幅(ATR)</th><th class="n">週の幅(90%)</th><th class="n">月の幅(90%)</th><th class="n">最悪の月</th><th class="n">直近1年の最大下落</th><th>形</th></tr></thead><tbody>`;
+  W.rows.forEach(r => h += `<tr><td><b>${esc(r.name)}</b> <span class="note">${esc(r.symbol)}</span></td><td class="n">${pct(r.vol_ann, 0)}</td><td class="n">${pct(r.atr_pct)}</td><td class="n">±${pct(r.week_p90, 0)}</td><td class="n">±${pct(r.month_p90, 0)}</td><td class="n" style="color:var(--bad)">${pct(r.worst_month, 0)}</td><td class="n" style="color:var(--bad)">${pct(r.dd_1y, 0)}</td><td>${esc(r.label || '')}</td></tr>`);
+  h += `</tbody></table><div class="warn"><b>一斉に動きます。</b>週次リターンの平均相関は <b>${num(W.avg_corr, 2)}</b>。全部を等金額で持った場合でも、最悪の月は <b>${pct(W.basket_worst_month, 0)}</b>、期間中の最大下落は <b>${pct(W.basket_dd, 0)}</b> でした。銘柄を増やしても、同じ材料（半導体需要・金利・AI投資の見直し）で同時に下がるので、分散にはなりにくいです。</div></div>`;
+  h += `<div class="card"><h2>1回の損失上限から、買う金額を決める</h2><p class="sub">「負けたらいくらまで」を先に決め、ストップ（やめる価格）までの幅で割ります。値動きの激しい銘柄ほど、買う金額は自然に小さくなります。</p>
+  <div class="row"><div><label>投資に使える資金（円・ドルなど現地通貨で入力するなら株価と同じ単位）</label><input type="text" id="sw-cap" value="1000000"></div><div><label>1回で失ってよい割合（資金の）</label><select id="sw-risk"><option value="0.005">0.5%</option><option value="0.01" selected>1%</option><option value="0.02">2%</option><option value="0.03">3%</option></select></div><div><label>ストップ幅（1日の平均幅の何倍）</label><select id="sw-k"><option value="1.5">1.5倍（近い）</option><option value="2" selected>2倍</option><option value="3">3倍（遠い）</option></select></div><div><label>銘柄</label><select id="sw-sym">${W.rows.map(r => `<option value="${esc(r.symbol)}">${esc(r.name)}</option>`).join('')}</select></div></div><div id="sw-out"></div></div>`;
+  const B = D.swing_bt;
+  h += `<div class="card"><h2>週・月のルール売買は、持ち続けるより良かったのか（過去検証）</h2>`;
+  if (!B) h += '<p class="note">まだ検証していません（python backtest_swing.py）。</p>';
+  else {
+    h += `<p class="sub">${esc(B.period[0])}〜${esc(B.period[1])}、同じAI関連${B.n}銘柄。手数料は片道0.1%、先読みなし（翌営業日から効く）。</p><table><thead><tr><th>ルール</th><th class="n">年率リターン</th><th class="n">値動き（年率）</th><th class="n">最大下落</th><th class="n">シャープ</th><th class="n">投資している日の割合</th></tr></thead><tbody>${Object.values(B.rules).map(x => `<tr><td>${esc(x.name)}</td><td class="n">${pct(x.cagr, 1)}</td><td class="n">${pct(x.vol, 0)}</td><td class="n" style="color:var(--bad)">${pct(x.maxdd, 0)}</td><td class="n">${x.sharpe == null ? '—' : num(x.sharpe, 2)}</td><td class="n">${pct(x.invested, 0)}</td></tr>`).join('')}</tbody></table>`;
+    const hold = B.rules.hold, best = Object.values(B.rules).filter(x => x.name !== hold.name).sort((a, b) => b.sharpe - a.sharpe)[0];
+    h += banner(`<b>読み方:</b> 銘柄は「今のAI関連の勝ち組」を後から選んだものなので、買い持ちの成績は実際より良く出ます（後知恵の偏り）。それでも最大下落は買い持ちで${pct(hold.maxdd, 0)}でした。` + (best.sharpe <= hold.sharpe ? `<b>週・月のルール売買は、どれも買い持ちのシャープ比（${num(hold.sharpe, 2)}）を上回りませんでした</b>（最も近いのは「${esc(best.name)}」${num(best.sharpe, 2)}）。` : `ルール売買のうちシャープ比が最も高いのは「${esc(best.name)}」（${num(best.sharpe, 2)}、買い持ちは${num(hold.sharpe, 2)}）。`) + `ルールが少ない検証なので断定はできませんが、<b>頻繁に売買すると勝てる、とは言えない</b>結果です。`);
+  }
+  h += '</div>';
+  h += `<div class="card"><h2>始める前に決めておくこと</h2><ul><li><b>1回の損失上限</b>（上の計算機。資金の1%前後から）</li><li><b>やめる条件を価格で</b>（例: 買値から2×ATR下、または50日線割れ）。決めたら動かさない</li><li><b>同時に持つ数</b>：一斉に動くので、AI関連は合計で資金の一部（例: 3割まで）に</li><li><b>決算の前後</b>：決算日はギャップ（寄り付きで大きく飛ぶ）で、ストップの価格では売れないことがある</li><li><b>税金・手数料</b>：日本の特定口座は利益に約20%の課税。損失は他の株の利益と相殺でき、確定申告すれば3年繰り越せる（税務は税理士・国税庁で確認を）</li><li><b>記録</b>：「売買ノート」に理由と条件を先に書き、後で結果を見直す</li></ul><p class="note">${esc(DISC)}</p></div>`;
+  el.innerHTML = h;
+  const calc = () => {
+    const r = W.rows.find(x => x.symbol === $('#sw-sym').value), cap = Number($('#sw-cap').value.replace(/[,，]/g, '')), rk = Number($('#sw-risk').value), k = Number($('#sw-k').value);
+    if (!r || !(cap > 0)) { $('#sw-out').innerHTML = ''; return; }
+    const stop = r.atr_pct * k, amt = Math.min(cap * rk / stop, cap * 0.2), sh = amt / r.price;
+    $('#sw-out').innerHTML = `<table style="min-width:0"><tbody><tr><td>ストップ幅</td><td class="n"><b>${pct(stop)}</b>（株価 ${num(r.price, r.price < 100 ? 2 : 0)} → やめる価格 ${num(r.price * (1 - stop), r.price < 100 ? 2 : 0)}）</td></tr><tr><td>買う金額の上限</td><td class="n"><b>${Math.round(amt).toLocaleString()}</b>（資金の${pct(amt / cap, 0)}${amt >= cap * 0.2 ? '・1銘柄は資金の20%まで' : ''}）</td></tr><tr><td>株数の目安</td><td class="n">${sh.toFixed(r.price < 1000 ? 1 : 2)}株</td></tr><tr><td>ストップに掛かったときの損失</td><td class="n">約${Math.round(amt * stop).toLocaleString()}（資金の${pct(amt * stop / cap, 1)}）</td></tr></tbody></table><p class="note">この銘柄は月に90%の確率で±${pct(r.month_p90, 0)}以内に収まりますが、残り10%ではそれを超えます。決算や夜間のギャップではストップの価格より不利な値段で約定することがあるので、実際の損失はこれより大きくなりえます。</p>`;
+  };
+  ['sw-cap', 'sw-risk', 'sw-k', 'sw-sym'].forEach(id => { $('#' + id).oninput = $('#' + id).onchange = calc; }); calc();
+}
+
+// ---------------------------------------------------------------- 売買ノート
+function noteCard(x) {
+  const pm = x.premortem, rc = v => v == null ? '—' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+  let h = `<div class="pick"><div class="head"><div><b style="font-size:17px">${esc(x.name)}</b> <span class="note">${esc(x.symbol)}・${esc(x.created)}にメモ</span> <span class="pill">${esc(x.status)}</span>${x.below_ma200 ? ' <span class="pill" style="color:var(--bad)">200日線の下</span>' : ''}</div><div class="note">メモ時 ${esc(x.snapshot.grade)}・${esc(x.snapshot.total)}点・${esc(x.snapshot.label || '')}</div></div>
+    <dl class="kv" style="margin-top:6px"><dt>買う理由</dt><dd>${esc(x.thesis)}</dd>${x.plan ? `<dt>予定</dt><dd>${esc(x.plan)}</dd>` : ''}${x.exit ? `<dt>やめる条件</dt><dd>${esc(x.exit)}</dd>` : ''}<dt>その後</dt><dd>${x.ret == null ? '—' : `<b>${rc(x.ret)}</b>（${x.entry_price ? '買値から' : 'メモした日から'}）。同じ期間の市場平均 ${rc(x.bench_ret)}`}</dd></dl>`;
+  if (pm) h += `<div class="scen" style="border-color:var(--accent);background:transparent"><b>AIの点検（事前検死）</b><br>${(pm.holes || []).map(t => `・弱いところ: ${esc(t)}`).join('<br>')}${(pm.biases || []).length ? '<br>' + pm.biases.map(t => `・思い込みの恐れ: ${esc(t)}`).join('<br>') : ''}<br><b>1年後に失敗するなら:</b> ${(pm.premortem || []).map(esc).join(' / ')}<br><b>やめる条件:</b> ${esc(pm.exit_check)}<br><b>買う前に自分に聞く:</b> ${(pm.questions || []).map(esc).join(' / ')}</div>`;
+  else if (x.premortem_error) h += `<div class="note">AIの点検なし: ${esc(x.premortem_error)}</div>`;
+  if (LIVE) h += `<div class="row"><button class="chip" data-a="st" data-id="${esc(x.id)}" data-v="買った">買った</button><button class="chip" data-a="st" data-id="${esc(x.id)}" data-v="見送り">見送り</button><button class="chip" data-a="st" data-id="${esc(x.id)}" data-v="売った">売った</button><button class="chip" data-a="px" data-id="${esc(x.id)}">買値を入れる</button><button class="chip" data-a="del" data-id="${esc(x.id)}">削除</button></div>`;
+  return h + '</div>';
+}
+async function renderJournal() {
+  const el = $('#t-journal');
+  let items = D.journal || [];
+  if (LIVE) { try { items = (await api('/api/journal')).items; } catch (e) {} }
+  el.innerHTML = `<div class="card"><h2>買う前に、理由とやめる条件を書く</h2><p class="sub">運用会社でも、AIは調べものと整理に使い、<b>最後の判断は人が持ちます</b>。ここでは「買うべきか」をAIに聞くのではなく、自分の理由をAIに点検させ（弱いところ・思い込み・失敗するならどう失敗するか）、後で結果を見直します。</p>${needLive()}
+  <div class="row"><div><label>銘柄コード</label><input type="text" id="j-sym" placeholder="7203 / NVDA"></div></div>
+  <label>買う理由（自分の言葉で1〜2文）</label><textarea id="j-th" placeholder="例: 配当を出しつつ円安の追い風があり、PERも同業より低いから"></textarea>
+  <div class="row"><div style="flex:1;min-width:200px"><label>予定（金額・回数）</label><input type="text" id="j-plan" style="width:100%" placeholder="例: 10万円を3回に分けて"></div><div style="flex:1;min-width:200px"><label>やめる条件（損切り・見直し）</label><input type="text" id="j-ex" style="width:100%" placeholder="例: 200日線を割ったら半分売る"></div><button class="btn" id="j-go" ${LIVE ? '' : 'disabled'}>ノートに書いてAIに点検させる</button></div><div id="j-out"></div></div>
+  <div class="card"><h2>ノート一覧 <span class="note">${items.length}件</span></h2>${items.length ? items.map(noteCard).join('') : '<p class="note">まだありません。</p>'}</div>`;
+  runner($('#j-go'), $('#j-out'), async () => {
+    await api('/api/journal', { action: 'add', symbol: $('#j-sym').value, thesis: $('#j-th').value, plan: $('#j-plan').value, exit: $('#j-ex').value });
+    renderJournal(); return '<p>ノートに書きました。下の一覧を見てください。</p>';
+  });
+  el.querySelectorAll('.chip[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a, id = b.dataset.id;
+    try {
+      if (a === 'st') await api('/api/journal', { action: 'update', id, status: b.dataset.v });
+      else if (a === 'px') { const v = prompt('買値（1株あたり）を入れてください'); if (!v) return; await api('/api/journal', { action: 'update', id, entry_price: Number(v) }); }
+      else if (a === 'del') { if (!confirm('このノートを削除しますか？')) return; await api('/api/journal', { action: 'delete', id }); }
+      renderJournal();
+    } catch (e) { alert('うまくいきませんでした: ' + e.message); }
+  });
+}
+
+// ---------------------------------------------------------------- AIに質問
+function renderAsk() {
+  const el = $('#t-ask');
+  const sug = ['今日いちばん気をつけるべき銘柄は？', '保有銘柄で減配リスクが高いのはどれ？', 'ダッシュボードのAIと食い違っている銘柄とその理由は？', '配当利回りが高いのに安心寄りの銘柄は？'];
+  el.innerHTML = `<div class="card"><h2>今日の結果についてAIに質問</h2><p class="sub">減配リスク・ダッシュボードのAI判定と理由・開示・ニュース採点を材料に答えます。材料にないことは「材料にない」と答えます。</p>${needLive()}
+  <div class="sug">${sug.map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <textarea id="a-q" placeholder="例: トヨタの減配リスクが中くらいなのはなぜ？"></textarea><div class="row"><button class="btn" id="a-go" ${LIVE ? '' : 'disabled'}>質問する</button></div><div id="a-out"></div></div>`;
+  el.querySelectorAll('.chip').forEach(b => b.onclick = () => { $('#a-q').value = b.dataset.q; });
+  runner($('#a-go'), $('#a-out'), async () => {
+    const q = $('#a-q').value.trim(); if (!q) throw new Error('質問を入力してください');
+    const r = (await api('/api/ask', { q })).result;
+    return `<div class="scen" style="border-color:var(--accent);background:transparent"><p style="margin:0">${esc(r.answer)}</p></div><h3>根拠にした材料</h3><ul class="note">${(r.basis || []).map(b => `<li>${esc(b)}</li>`).join('')}</ul><p><b>自分で確認すること:</b> ${esc(r.next_check)}</p><p class="note">${esc(DISC)}</p>`;
+  });
+}
+
+// ---------------------------------------------------------------- 検証
+function renderVerify() {
+  const el = $('#t-verify'), b = D.backtest;
+  let h = '<div class="card"><h2>減配リスクの点は、過去に当たったのか</h2>';
+  if (!b) h += '<p>まだ検証していません。<code>python backtest_cutrisk.py</code></p>';
+  else {
+    const margin = b.auc - b.auc_null_95, verdict = margin > 0.03 ? 'くじ引きを上回りました' : margin > 0 ? 'くじ引きの範囲の端をわずかに超えた程度で、ほぼ区別できません' : 'くじ引きと区別できません';
+    h += `<p class="sub">${b.companies}社・${b.years[0]}〜${b.years[b.years.length - 1]}年の決算期について、「その期までに分かっていた数字だけ」で点を付け、翌期に1株配当が5%超減ったかを調べました（${esc(b.generated)}）。</p>`;
+    h += '<table><thead><tr><th>点の群</th><th class="n">件数</th><th class="n">減配</th><th class="n">減配の割合</th></tr></thead><tbody>' + b.groups.map(g => `<tr><td>${esc(g.group)}</td><td class="n">${g.n}</td><td class="n">${g.cuts}</td><td class="n"><b>${pct(g.rate)}</b></td></tr>`).join('') + `<tr><td class="note">全体</td><td class="n">${b.n}</td><td class="n">${b.events}</td><td class="n">${pct(b.base_rate)}</td></tr></tbody></table>`;
+    h += `<p>点が高い群ほど減配が増える向きにはなっています。ただし<b>AUC（点が高い方が減配になる確率。0.5はくじ引き）は ${num(b.auc, 3)}</b>、点をシャッフルしても5%の確率で出てしまう水準は ${num(b.auc_null_95, 3)} で、<b>${verdict}</b>。</p>`;
+    h += banner(`<b>読み方:</b> 減配はたった${b.events}件で、統計的な結論は出せません。点は「危ない順に並べる目安」であり、減配の予言ではありません。財務データが直近4〜5期しか取れない、今も上場している大企業中心（生き残りの偏り）、記念配当の終了も減配に数える、という限界があります。件数を増やすには、EDINET の過去10年分の決算に切り替える必要があります。`);
+  }
+  h += '</div>';
+  const se = D.sentiment_eval;
+  h += '<div class="card"><h2>ニュースのAI採点は当たるのか（先の株価での答え合わせ）</h2><p class="sub">過去の見出しでAIを試すと「後の結果を知っている」ズルが入りやすいので、<b>今日の見出しを今日採点して日付つきで記録し、あとで株価で確かめます</b>。指標は「銘柄リターン − TOPIX（1306.T）のリターン」です。</p>';
+  if (!se || !se.n_logged) h += '<p>まだ記録がありません。毎朝の実行で1日ずつたまります。</p>';
+  else {
+    h += `<p>記録 <b>${se.n_logged}件</b>（${esc(se.first)}から）。</p>`;
+    ['5', '20'].forEach(k => {
+      const g = (se.horizons || {})[k];
+      if (!g || !g.n) { h += `<p class="note">${k}営業日後: まだ経過した記録がなく、判定できません。</p>`; return; }
+      h += `<h3>${k}営業日後（${g.n}件）</h3><table><thead><tr><th>採点</th><th class="n">件数</th><th class="n">TOPIXに対する超過リターンの平均</th></tr></thead><tbody>` + g.groups.map(x => `<tr><td>${esc(x.group)}</td><td class="n">${x.n}</td><td class="n">${x.mean_excess == null ? '—' : pct(x.mean_excess, 2)}</td></tr>`).join('') + `</tbody></table><p class="note">方向のある採点${g.n_directional}件のうち、向きが当たった割合 ${pct(g.hit_rate, 0)}。${g.n < 30 ? '件数が少なすぎて、偶然との区別はつきません。' : ''}</p>`;
+    });
+  }
+  h += '</div>';
+  el.innerHTML = h + '<div class="card"><h2>この道具で確かめていないこと</h2><ul><li>AIの解説・シナリオ・比較の文章が正しいか（人が一次資料で確認する前提）</li><li>3つの型の将来のリターン（過去約6年の値動きの再現であり、予測ではない）</li><li>決算PDFの要約の正確さ（PDFと見比べてください）</li></ul></div>';
+}
+
+// ---------------------------------------------------------------- 起動
+async function init() {
+  if (CLOUD) { Object.assign(D, await CLOUD.boot()); LIVE = true; }
+  else {
+    try { await api('/api/ping'); LIVE = true; } catch (e) { LIVE = false; }
+    if (LIVE && !D.rows) { try { Object.assign(D, await api('/api/latest')); } catch (e) {} }
+  }
+  $('#gen').textContent = D.generated ? '更新: ' + D.generated + (CLOUD ? (CLOUD.offline ? '（オフライン：前回の保存分）' : '（GitHub）') : LIVE ? '（アプリ起動中）' : '（保存レポート）') : '';
+  $('#foot').textContent = DISC + (D.ai_ready ? '' : ' ※ AIキー未設定のため、AIの解説は付きません。');
+  renderToday(); renderPick(); renderDesign(); renderRisk(); renderPdf(); renderCmp(); renderDevil(); renderAsk(); renderSwing(); renderJournal(); renderVerify();
+  show((location.hash || '#today').slice(1).replace(/[^a-z]/g, '') || 'today');
+}
+init();
+</script>
+</body>
+</html>
