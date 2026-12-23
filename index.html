@@ -92,7 +92,6 @@ textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:
   <section id="t-pdf"></section>
   <section id="t-cmp"></section>
   <section id="t-devil"></section>
-  <section id="t-swing"></section>
   <section id="t-journal"></section>
   <section id="t-ask"></section>
   <section id="t-verify"></section>
@@ -220,8 +219,8 @@ const fmtRow = (v, k) => v == null ? '—' : k === 'pct' ? pct(v) : k === 'x' ? 
 const DISC = 'AIの分析は投資助言ではありません。数値は yfinance 由来で誤りを含むことがあります。売買の判断は公式IR・証券会社の情報で確認し、自己責任で行ってください。';
 
 const CLOUD = window.CLOUD || null;          // スマホアプリ（PWA）版：GitHub の記録を読み、判定・質問は Issue 経由
-const ALL_TABS = [['today','今日のチェック'],['pick','買い候補・タイミング'],['design','① 設計と試算'],['risk','② 減配リスク'],['pdf','③ 決算PDF'],['cmp','④ 比較'],['devil','⑤ 買わない理由'],['swing','週・月トレ'],['journal','売買ノート'],['ask','AIに質問'],['verify','検証（当たるのか）']];
-const TABS = CLOUD ? ALL_TABS.filter(t => ['today', 'pick', 'design', 'swing', 'ask', 'verify'].includes(t[0])) : ALL_TABS;
+const ALL_TABS = [['today','今日のチェック'],['pick','買い候補・タイミング'],['design','① 設計と試算'],['risk','② 減配リスク'],['pdf','③ 決算PDF'],['cmp','④ 比較'],['devil','⑤ 買わない理由'],['journal','売買ノート'],['ask','AIに質問'],['verify','検証（当たるのか）']];
+const TABS = CLOUD ? ALL_TABS.filter(t => ['today', 'pick', 'design', 'ask', 'verify'].includes(t[0])) : ALL_TABS;
 const tabsEl = $('#tabs');
 TABS.forEach(([id, label], i) => {
   const b = document.createElement('button'); b.textContent = label; b.setAttribute('role', 'tab'); b.dataset.id = id;
@@ -415,14 +414,14 @@ function btSummary() {
 function renderPick() {
   const el = $('#t-pick'), S = D.screen;
   let h = `<div class="card"><h2>日本株・米国株の総合判断と買うタイミング</h2><p class="sub">財務の安全度30%・割安度20%・成長15%・ダッシュボードのAI判定15%・ニュースのAI採点10%・トレンド5%・タイミング5%を合わせた「検討の優先順位」です。トレンドとタイミングの重みが小さいのは、過去検証で効果が確認できなかったためです（下の検証参照）。<b>上がることの予測でも、買えという指示でもありません</b>。内訳をすべて出すので、納得できない点は自分で外して考えてください。</p></div>`;
-  h += `<div class="card"><h2>購入を検討している銘柄を判定する</h2>${needLive()}<div class="row"><div style="flex:1;min-width:220px"><label>銘柄コード（日本株は4桁、米国株はティッカー。5つまで・カンマ区切り）</label><input type="text" id="pk-syms" style="width:100%" placeholder="例: 7203, 8058, NVDA, AAPL" value="${esc(localStorage.getItem('considering') || '')}"></div><button class="btn" id="pk-go" ${LIVE ? '' : 'disabled'}>判定する</button></div><div id="pk-out"></div></div>`;
+  h += `<div class="card"><h2>購入を検討している銘柄を判定する</h2>${needLive()}<div class="row"><div style="flex:1;min-width:220px"><label>銘柄コード（日本株は4桁、米国株はティッカー。10まで・カンマ区切り）</label><input type="text" id="pk-syms" style="width:100%" placeholder="例: 7203, 8058, NVDA, AAPL" value="${esc(localStorage.getItem('considering') || '')}"></div><button class="btn" id="pk-go" ${LIVE ? '' : 'disabled'}>判定する</button></div><div id="pk-out"></div></div>`;
   if (!S) { el.innerHTML = h + '<div class="card">まだスクリーニングしていません。<code>python daily.py</code> か <code>python screen.py</code> を実行してください。</div>'; wirePick(); return; }
   h += `<div class="card"><h2>このタイミング判定は、過去に効いたのか</h2>${btSummary()}</div>`;
   const com = S.commentary || {};
   h += `<div class="chips" id="pk-f">${['すべて', '検討優先度 高', '押し目のみ', '保有・検討中'].map(t => `<button class="chip" aria-pressed="${t === pickFilter}" data-f="${t}">${t}</button>`).join('')}</div>`;
   const keep = r => pickFilter === 'すべて' || (pickFilter === '検討優先度 高' && r.grade === '検討優先度 高') || (pickFilter === '押し目のみ' && r.label === '押し目') || (pickFilter === '保有・検討中' && (r.tags || []).some(t => ['保有', '検討中'].includes(t)));
   [['JP', '日本株'], ['US', '米国株']].forEach(([mk, title]) => {
-    const list = S.items.filter(r => r.market === mk && keep(r)).slice(0, 10);
+    const list = S.items.filter(r => r.market === mk && keep(r)).slice(0, 20);
     h += `<h3 class="gh">${title}：総合スコア上位 <span class="note">（${S.n_total ? '全' + S.n_total + '銘柄から' : ''}）</span></h3>` + (list.map(r => judgeCard(r, com[r.symbol])).join('') || '<p class="note">条件に合う銘柄がありません。</p>');
   });
   h += `<p class="note">スコアは ${esc(S.generated)} 時点。AIコメントは上位銘柄のみ${S.commentary_error ? '（AIが使えなかったため省略）' : ''}。${esc(DISC)}</p>`;
@@ -534,38 +533,6 @@ function renderDevil() {
   });
 }
 
-// ---------------------------------------------------------------- 週・月トレ
-function renderSwing() {
-  const el = $('#t-swing'), W = D.swing;
-  let h = `<div class="card"><h2>週・月単位のトレード（値動きの激しいAI関連株）</h2>
-  <div class="warn"><b>先に知っておくこと</b><br>・個人の短期売買は、平均すると手数料を引いて負けるという研究が多い（台湾の全取引記録では、デイトレーダー全体の損益は15年連続でマイナス。<a href="https://faculty.haas.berkeley.edu/odean/papers/day%20traders/day%20trading%20and%20learning%20110217.pdf" target="_blank" rel="noopener">Barber他</a>）。週・月単位だけを調べた研究は見つかっていないので、これは間接的な根拠です。<br>・この道具のタイミング判定も、20営業日後では「効く」と確認できませんでした（「買い候補」タブの検証）。<br>・だから <b>ここでは当てる道具は出さず、「1回でいくらまで失うか」から金額を決める道具</b>を出します。</div></div>`;
-  if (!W) { el.innerHTML = h + '<div class="card">まだデータがありません（daily.py を実行）。</div>'; return; }
-  h += `<div class="card"><h2>AI関連株はこれだけ動く</h2><p class="sub">${esc(W.period[0])}〜${esc(W.period[1])}の実際の値動き（${W.universe_n}銘柄）。「90%の週（月）はこの幅以内」は、過去の週・月の変化の絶対値の90%点です。</p>
-  <table><thead><tr><th>銘柄</th><th class="n">年率の値動き（直近60日）</th><th class="n">1日の平均幅(ATR)</th><th class="n">週の幅(90%)</th><th class="n">月の幅(90%)</th><th class="n">最悪の月</th><th class="n">直近1年の最大下落</th><th>形</th></tr></thead><tbody>`;
-  W.rows.forEach(r => h += `<tr><td><b>${esc(r.name)}</b> <span class="note">${esc(r.symbol)}</span></td><td class="n">${pct(r.vol_ann, 0)}</td><td class="n">${pct(r.atr_pct)}</td><td class="n">±${pct(r.week_p90, 0)}</td><td class="n">±${pct(r.month_p90, 0)}</td><td class="n" style="color:var(--bad)">${pct(r.worst_month, 0)}</td><td class="n" style="color:var(--bad)">${pct(r.dd_1y, 0)}</td><td>${esc(r.label || '')}</td></tr>`);
-  h += `</tbody></table><div class="warn"><b>一斉に動きます。</b>週次リターンの平均相関は <b>${num(W.avg_corr, 2)}</b>。全部を等金額で持った場合でも、最悪の月は <b>${pct(W.basket_worst_month, 0)}</b>、期間中の最大下落は <b>${pct(W.basket_dd, 0)}</b> でした。銘柄を増やしても、同じ材料（半導体需要・金利・AI投資の見直し）で同時に下がるので、分散にはなりにくいです。</div></div>`;
-  h += `<div class="card"><h2>1回の損失上限から、買う金額を決める</h2><p class="sub">「負けたらいくらまで」を先に決め、ストップ（やめる価格）までの幅で割ります。値動きの激しい銘柄ほど、買う金額は自然に小さくなります。</p>
-  <div class="row"><div><label>投資に使える資金（円・ドルなど現地通貨で入力するなら株価と同じ単位）</label><input type="text" id="sw-cap" value="1000000"></div><div><label>1回で失ってよい割合（資金の）</label><select id="sw-risk"><option value="0.005">0.5%</option><option value="0.01" selected>1%</option><option value="0.02">2%</option><option value="0.03">3%</option></select></div><div><label>ストップ幅（1日の平均幅の何倍）</label><select id="sw-k"><option value="1.5">1.5倍（近い）</option><option value="2" selected>2倍</option><option value="3">3倍（遠い）</option></select></div><div><label>銘柄</label><select id="sw-sym">${W.rows.map(r => `<option value="${esc(r.symbol)}">${esc(r.name)}</option>`).join('')}</select></div></div><div id="sw-out"></div></div>`;
-  const B = D.swing_bt;
-  h += `<div class="card"><h2>週・月のルール売買は、持ち続けるより良かったのか（過去検証）</h2>`;
-  if (!B) h += '<p class="note">まだ検証していません（python backtest_swing.py）。</p>';
-  else {
-    h += `<p class="sub">${esc(B.period[0])}〜${esc(B.period[1])}、同じAI関連${B.n}銘柄。手数料は片道0.1%、先読みなし（翌営業日から効く）。</p><table><thead><tr><th>ルール</th><th class="n">年率リターン</th><th class="n">値動き（年率）</th><th class="n">最大下落</th><th class="n">シャープ</th><th class="n">投資している日の割合</th></tr></thead><tbody>${Object.values(B.rules).map(x => `<tr><td>${esc(x.name)}</td><td class="n">${pct(x.cagr, 1)}</td><td class="n">${pct(x.vol, 0)}</td><td class="n" style="color:var(--bad)">${pct(x.maxdd, 0)}</td><td class="n">${x.sharpe == null ? '—' : num(x.sharpe, 2)}</td><td class="n">${pct(x.invested, 0)}</td></tr>`).join('')}</tbody></table>`;
-    const hold = B.rules.hold, best = Object.values(B.rules).filter(x => x.name !== hold.name).sort((a, b) => b.sharpe - a.sharpe)[0];
-    h += banner(`<b>読み方:</b> 銘柄は「今のAI関連の勝ち組」を後から選んだものなので、買い持ちの成績は実際より良く出ます（後知恵の偏り）。それでも最大下落は買い持ちで${pct(hold.maxdd, 0)}でした。` + (best.sharpe <= hold.sharpe ? `<b>週・月のルール売買は、どれも買い持ちのシャープ比（${num(hold.sharpe, 2)}）を上回りませんでした</b>（最も近いのは「${esc(best.name)}」${num(best.sharpe, 2)}）。` : `ルール売買のうちシャープ比が最も高いのは「${esc(best.name)}」（${num(best.sharpe, 2)}、買い持ちは${num(hold.sharpe, 2)}）。`) + `ルールが少ない検証なので断定はできませんが、<b>頻繁に売買すると勝てる、とは言えない</b>結果です。`);
-  }
-  h += '</div>';
-  h += `<div class="card"><h2>始める前に決めておくこと</h2><ul><li><b>1回の損失上限</b>（上の計算機。資金の1%前後から）</li><li><b>やめる条件を価格で</b>（例: 買値から2×ATR下、または50日線割れ）。決めたら動かさない</li><li><b>同時に持つ数</b>：一斉に動くので、AI関連は合計で資金の一部（例: 3割まで）に</li><li><b>決算の前後</b>：決算日はギャップ（寄り付きで大きく飛ぶ）で、ストップの価格では売れないことがある</li><li><b>税金・手数料</b>：日本の特定口座は利益に約20%の課税。損失は他の株の利益と相殺でき、確定申告すれば3年繰り越せる（税務は税理士・国税庁で確認を）</li><li><b>記録</b>：「売買ノート」に理由と条件を先に書き、後で結果を見直す</li></ul><p class="note">${esc(DISC)}</p></div>`;
-  el.innerHTML = h;
-  const calc = () => {
-    const r = W.rows.find(x => x.symbol === $('#sw-sym').value), cap = Number($('#sw-cap').value.replace(/[,，]/g, '')), rk = Number($('#sw-risk').value), k = Number($('#sw-k').value);
-    if (!r || !(cap > 0)) { $('#sw-out').innerHTML = ''; return; }
-    const stop = r.atr_pct * k, amt = Math.min(cap * rk / stop, cap * 0.2), sh = amt / r.price;
-    $('#sw-out').innerHTML = `<table style="min-width:0"><tbody><tr><td>ストップ幅</td><td class="n"><b>${pct(stop)}</b>（株価 ${num(r.price, r.price < 100 ? 2 : 0)} → やめる価格 ${num(r.price * (1 - stop), r.price < 100 ? 2 : 0)}）</td></tr><tr><td>買う金額の上限</td><td class="n"><b>${Math.round(amt).toLocaleString()}</b>（資金の${pct(amt / cap, 0)}${amt >= cap * 0.2 ? '・1銘柄は資金の20%まで' : ''}）</td></tr><tr><td>株数の目安</td><td class="n">${sh.toFixed(r.price < 1000 ? 1 : 2)}株</td></tr><tr><td>ストップに掛かったときの損失</td><td class="n">約${Math.round(amt * stop).toLocaleString()}（資金の${pct(amt * stop / cap, 1)}）</td></tr></tbody></table><p class="note">この銘柄は月に90%の確率で±${pct(r.month_p90, 0)}以内に収まりますが、残り10%ではそれを超えます。決算や夜間のギャップではストップの価格より不利な値段で約定することがあるので、実際の損失はこれより大きくなりえます。</p>`;
-  };
-  ['sw-cap', 'sw-risk', 'sw-k', 'sw-sym'].forEach(id => { $('#' + id).oninput = $('#' + id).onchange = calc; }); calc();
-}
-
 // ---------------------------------------------------------------- 売買ノート
 function noteCard(x) {
   const pm = x.premortem, rc = v => v == null ? '—' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
@@ -650,9 +617,9 @@ async function init() {
     try { await api('/api/ping'); LIVE = true; } catch (e) { LIVE = false; }
     if (LIVE && !D.rows) { try { Object.assign(D, await api('/api/latest')); } catch (e) {} }
   }
-  $('#gen').textContent = D.generated ? '更新: ' + D.generated + (CLOUD ? (CLOUD.offline ? '（オフライン：前回の保存分）' : '（GitHub）') : LIVE ? '（アプリ起動中）' : '（保存レポート）') : '';
+  $('#gen').textContent = D.generated ? '更新: ' + D.generated + ((D.dashboard || {}).asof ? '（ダッシュボードの判定: ' + D.dashboard.asof + '）' : '') + (CLOUD ? (CLOUD.offline ? '（オフライン：前回の保存分）' : '（GitHub）') : LIVE ? '（アプリ起動中）' : '（保存レポート）') : '';
   $('#foot').textContent = DISC + (D.ai_ready ? '' : ' ※ AIキー未設定のため、AIの解説は付きません。');
-  renderToday(); renderPick(); renderDesign(); renderRisk(); renderPdf(); renderCmp(); renderDevil(); renderAsk(); renderSwing(); renderJournal(); renderVerify();
+  renderToday(); renderPick(); renderDesign(); renderRisk(); renderPdf(); renderCmp(); renderDevil(); renderAsk(); renderJournal(); renderVerify();
   show((location.hash || '#today').slice(1).replace(/[^a-z]/g, '') || 'today');
 }
 init();
