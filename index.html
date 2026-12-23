@@ -47,6 +47,11 @@ th{color:var(--ink2);font-weight:500;font-size:12px}td.n,th.n{text-align:right;f
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}.tile span{font-size:12.5px;color:var(--ink2);display:block}.tile b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
 .tile.hot{border-color:var(--r5)}.tile.hot b{color:var(--r5)}
+.sm-row{border-bottom:1px solid var(--line)}.sm-row>summary{display:flex;align-items:center;gap:10px;padding:9px 2px;cursor:pointer;list-style:none}.sm-row>summary::-webkit-details-marker{display:none}
+.sm-rk{width:2.2em;text-align:right;color:var(--ink2);font-size:12.5px;font-variant-numeric:tabular-nums}.sm-nm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.sm-nm b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sm-nm .note{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-sc{width:74px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}.sm-sc b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1}.sm-sc i{display:block;height:4px;border-radius:2px;align-self:flex-start}
+.sm-tags{display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 8px 2.2em}.sm-comp{display:grid;grid-template-columns:minmax(7em,auto) 1fr 2.2em;gap:3px 8px;align-items:center;font-size:12.5px;padding:0 2px 8px 2.2em}.sm-comp .sm-bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden}.sm-comp .sm-bar i{display:block;height:100%;background:var(--accent)}.sm-comp b{text-align:right;font-variant-numeric:tabular-nums}
+.sm-row>p{padding-left:2.2em;margin-bottom:8px!important}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:5px 14px;font:inherit;font-size:14px;cursor:pointer}.chip[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .gh{font-size:15px;color:var(--ink);margin:18px 0 8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
@@ -413,39 +418,64 @@ function btSummary() {
 }
 function renderPick() {
   const el = $('#t-pick'), S = D.screen;
-  let h = `<div class="card"><h2>日本株・米国株の総合判断と買うタイミング</h2><p class="sub">財務の安全度30%・割安度20%・成長15%・ダッシュボードのAI判定15%・ニュースのAI採点10%・トレンド5%・タイミング5%を合わせた「検討の優先順位」です。トレンドとタイミングの重みが小さいのは、過去検証で効果が確認できなかったためです（下の検証参照）。<b>上がることの予測でも、買えという指示でもありません</b>。内訳をすべて出すので、納得できない点は自分で外して考えてください。</p></div>`;
-  h += `<div class="card"><h2>購入を検討している銘柄を判定する</h2>${needLive()}<div class="row"><div style="flex:1;min-width:220px"><label>銘柄コード（日本株は4桁、米国株はティッカー。10まで・カンマ区切り）</label><input type="text" id="pk-syms" style="width:100%" placeholder="例: 7203, 8058, NVDA, AAPL" value="${esc(localStorage.getItem('considering') || '')}"></div><button class="btn" id="pk-go" ${LIVE ? '' : 'disabled'}>判定する</button></div><div id="pk-out"></div></div>`;
-  if (!S) { el.innerHTML = h + '<div class="card">まだスクリーニングしていません。<code>python daily.py</code> か <code>python screen.py</code> を実行してください。</div>'; wirePick(); return; }
-  h += `<div class="card"><h2>このタイミング判定は、過去に効いたのか</h2>${btSummary()}</div>`;
+  const descCard = `<div class="card"><h2>日本株・米国株の総合判断と買うタイミング</h2><p class="sub">財務の安全度30%・割安度20%・成長15%・ダッシュボードのAI判定15%・ニュースのAI採点10%・トレンド5%・タイミング5%を合わせた「検討の優先順位」です。トレンドとタイミングの重みが小さいのは、過去検証で効果が確認できなかったためです（下の検証参照）。<b>上がることの予測でも、買えという指示でもありません</b>。内訳をすべて出すので、納得できない点は自分で外して考えてください。</p></div>`;
+  const judgeBox = `<div class="card"><h2>購入を検討している銘柄を判定する</h2>${needLive()}<div class="row"><div style="flex:1;min-width:220px"><label>銘柄コード（日本株は4桁、米国株はティッカー。10まで・カンマ区切り）</label><input type="text" id="pk-syms" style="width:100%" placeholder="例: 7203, 8058, NVDA, AAPL" value="${esc(localStorage.getItem('considering') || '')}"></div><button class="btn" id="pk-go" ${LIVE ? '' : 'disabled'}>判定する</button></div><div id="pk-out"></div></div>`;
+  const btCard = `<div class="card"><h2>このタイミング判定は、過去に効いたのか</h2>${btSummary()}</div>`;
+  if (!S) { el.innerHTML = judgeBox + '<div class="card">まだスクリーニングしていません。<code>python daily.py</code> か <code>python screen.py</code> を実行してください。</div>'; wirePick(); return; }
   const com = S.commentary || {};
-  h += `<div class="chips" id="pk-f">${['すべて', '検討優先度 高', '押し目のみ', '保有・検討中'].map(t => `<button class="chip" aria-pressed="${t === pickFilter}" data-f="${t}">${t}</button>`).join('')}</div>`;
-  const keep = r => pickFilter === 'すべて' || (pickFilter === '検討優先度 高' && r.grade === '検討優先度 高') || (pickFilter === '押し目のみ' && r.label === '押し目') || (pickFilter === '保有・検討中' && (r.tags || []).some(t => ['保有', '検討中'].includes(t)));
+  // 上：評価点だけのまとめ → 判定の入力 → 下：くわしい説明・検証・上位のカード
+  let h = summaryCard(S) + judgeBox;
+  let det = descCard + btCard;
   [['JP', '日本株'], ['US', '米国株']].forEach(([mk, title]) => {
-    const list = S.items.filter(r => r.market === mk && keep(r)).slice(0, 20);
-    h += `<h3 class="gh">${title}：総合スコア上位 <span class="note">（${S.n_total ? '全' + S.n_total + '銘柄から' : ''}）</span></h3>` + (list.map(r => judgeCard(r, com[r.symbol])).join('') || '<p class="note">条件に合う銘柄がありません。</p>');
+    const list = S.items.filter(r => r.market === mk).slice(0, 20);
+    det += `<h3 class="gh">${title}：総合スコア上位 <span class="note">（${S.n_total ? '全' + S.n_total + '銘柄から' : ''}）</span></h3>` + (list.map(r => judgeCard(r, com[r.symbol])).join('') || '<p class="note">銘柄がありません。</p>');
   });
-  h += `<p class="note">スコアは ${esc(S.generated)} 時点。AIコメントは上位銘柄のみ${S.commentary_error ? '（AIが使えなかったため省略）' : ''}。${esc(DISC)}</p>`;
-  if (S.all && S.all.length) h += `<div class="card"><h2>全銘柄の総合スコア <span class="note">${S.all.length}銘柄</span></h2><p class="sub">上のカードに出ていない銘柄も、ここで探せます。コード・名前・業種で絞り込めます（日本語でも英字でも）。列の見出しを押すと、その列で並べ替えます。内訳の点は、左から ${(S.all_keys || []).map(esc).join('・')} の順です。</p>
-    <div class="row"><div style="flex:1;min-width:180px"><label>探す</label><input type="text" id="al-q" style="width:100%" placeholder="例: トヨタ / 7203 / 輸送用機器 / NVDA"></div><div><label>市場</label><select id="al-m"><option value="">すべて</option><option value="JP">日本株</option><option value="US">米国株</option></select></div><div><label>評価</label><select id="al-g"><option value="">すべて</option><option>検討優先度 高</option><option>検討優先度 中</option><option>優先度 低</option><option>財務に注意</option><option>下落トレンド（慎重に）</option></select></div></div>
-    <div id="al-t"></div></div>`;
-  el.innerHTML = h; wirePick(); wireAll();
-  el.querySelectorAll('#pk-f .chip').forEach(b => b.onclick = () => { pickFilter = b.dataset.f; renderPick(); });
+  det += `<p class="note">スコアは ${esc(S.generated)} 時点。AIコメントは上位銘柄のみ${S.commentary_error ? '（AIが使えなかったため省略）' : ''}。${esc(DISC)}</p>`;
+  h += `<details class="card" id="pk-more"><summary style="cursor:pointer;font-weight:700">くわしい説明・過去の検証・上位銘柄のカード（AIコメントつき）を開く</summary>${det}</details>`;
+  el.innerHTML = h; wirePick(); wireSummary();
 }
 let pickFilter = 'すべて';
-let allSort = 3, allDesc = true;
-function wireAll() {
-  const S = D.screen; if (!S || !S.all || !$('#al-q')) return;
-  const q = $('#al-q'), m = $('#al-m'), g = $('#al-g'), box = $('#al-t');
-  const heads = ['コード', '名前', '市場', '総合', '評価', '形', '業種'];
-  const draw = () => {
-    const w = q.value.trim().toLowerCase();
-    let rows = S.all.filter(r => (!m.value || r[2] === m.value) && (!g.value || r[4] === g.value) && (!w || r.slice(0, 7).join(' ').toLowerCase().includes(w)));
-    rows.sort((a, b) => { const x = a[allSort], y = b[allSort]; const c = typeof x === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'ja'); return allDesc ? -c : c; });
-    const shown = rows.slice(0, 150);
-    box.innerHTML = `<p class="note">${rows.length}銘柄が該当${rows.length > shown.length ? '（上から150件を表示。絞り込むと探しやすくなります）' : ''}</p><div style="overflow-x:auto"><table><thead><tr>${heads.map((h, i) => `<th data-i="${i}" style="cursor:pointer;white-space:nowrap">${h}${i === allSort ? (allDesc ? ' ▼' : ' ▲') : ''}</th>`).join('')}<th>内訳</th></tr></thead><tbody>${shown.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${r[2] === 'JP' ? '日' : '米'}</td><td class="n"><b>${r[3]}</b></td><td>${esc(r[4])}</td><td>${esc(r[5] || '')}</td><td>${esc(r[6] || '')}</td><td class="note" style="white-space:nowrap">${r[7].join(' / ')}</td></tr>`).join('')}</tbody></table></div>`;
-    box.querySelectorAll('th[data-i]').forEach(t => t.onclick = () => { const i = Number(t.dataset.i); if (i === allSort) allDesc = !allDesc; else { allSort = i; allDesc = i === 3; } draw(); });
+// ---- 評価点のまとめ（買い候補タブの一番上）。全銘柄の総合点だけを、1行ずつ・上位から
+let sumF = 'すべて', sumQ = '', sumN = 30;
+const SUM_FILTERS = ['すべて', '日本株', '米国株', '保有・検討中', '検討優先度 高', '押し目'];
+const gradeColor = g => g === '検討優先度 高' ? 'var(--good)' : g === '検討優先度 中' ? 'var(--accent)' : g === '財務に注意' ? 'var(--bad)' : String(g).startsWith('下落') ? 'var(--warn)' : 'var(--bench)';
+function summaryCard(S) {
+  if (!S.all || !S.all.length) return '';
+  return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${S.all.length}銘柄・${esc(S.generated)}</span></h2>
+  <p class="sub">総合点（0〜100）だけを高い順に並べています。行を押すと、7つの内訳の点と注意点が開きます。点は「検討する順番の目安」で、買えという意味ではありません。</p>
+  <div class="chips" id="sm-f">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
+  <input type="search" id="sm-q" style="width:100%;margin:8px 0;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box" placeholder="探す：トヨタ / 7203 / 輸送用機器 / NVDA" value="${esc(sumQ)}">
+  <div id="sm-list"></div></div>`;
+}
+function wireSummary() {
+  const S = D.screen; if (!S || !S.all || !$('#sm-q')) return;
+  const keys = S.all_keys || [], items = Object.fromEntries((S.items || []).map(r => [r.symbol, r]));
+  const test = r => {
+    const tags = r[8] || [];
+    if (sumF === '日本株' && r[2] !== 'JP') return false;
+    if (sumF === '米国株' && r[2] !== 'US') return false;
+    if (sumF === '保有・検討中' && !tags.some(t => ['保有', '検討中'].includes(t))) return false;
+    if (sumF === '検討優先度 高' && r[4] !== '検討優先度 高') return false;
+    if (sumF === '押し目' && r[5] !== '押し目') return false;
+    const w = sumQ.trim().toLowerCase();
+    return !w || [r[0], r[1], r[6], tags.join(' ')].join(' ').toLowerCase().includes(w);
   };
-  [q, m, g].forEach(e => { e.oninput = e.onchange = draw; }); draw();
+  const row = (r, n) => {
+    const it = items[r[0]], flags = it && it.flags && it.flags.length ? `<p class="note" style="margin:6px 0 0">注意: ${it.flags.map(esc).join(' / ')}</p>` : '';
+    const dash = it && it.dash ? `<p class="note" style="margin:4px 0 0">ダッシュボードのAI: ${esc(it.dash.recommendation)}（スコア${esc(it.dash.score)}）</p>` : '';
+    return `<details class="sm-row"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${esc(r[0])}${r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-sc"><b>${r[3]}</b><i style="width:${Math.max(3, r[3])}%;background:${gradeColor(r[4])}"></i></span></summary>
+      <div class="sm-tags"><span class="pill" style="color:${gradeColor(r[4])};border-color:${gradeColor(r[4])}">${esc(r[4])}</span>${r[5] ? `<span class="pill">${esc(r[5])}</span>` : ''}${(r[8] || []).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
+      <div class="sm-comp">${r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('')}</div>${flags}${dash}</details>`;
+  };
+  const draw = () => {
+    const rows = S.all.filter(test).sort((a, b) => b[3] - a[3]), shown = rows.slice(0, sumN);
+    $('#sm-list').innerHTML = (rows.length ? shown.map((r, i) => row(r, i + 1)).join('') : '<p class="note">条件に合う銘柄がありません。</p>')
+      + (rows.length > shown.length ? `<button class="chip" id="sm-more" style="margin-top:8px">さらに30件見る（残り${rows.length - shown.length}件）</button>` : `<p class="note">${rows.length}銘柄を表示</p>`);
+    const m = $('#sm-more'); if (m) m.onclick = () => { sumN += 30; draw(); };
+  };
+  $('#sm-f').querySelectorAll('.chip').forEach(b => b.onclick = () => { sumF = b.dataset.f; sumN = 30; $('#sm-f').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.f === sumF)); draw(); });
+  $('#sm-q').oninput = e => { sumQ = e.target.value; sumN = 30; draw(); };
+  draw();
 }
 function wirePick() {
   const btn = $('#pk-go'); if (!btn) return;
