@@ -49,7 +49,7 @@ th{color:var(--ink2);font-weight:500;font-size:12px}td.n,th.n{text-align:right;f
 .tile.hot{border-color:var(--r5)}.tile.hot b{color:var(--r5)}
 .sm-row{border-bottom:1px solid var(--line)}.sm-row>summary{display:flex;align-items:center;gap:10px;padding:9px 2px;cursor:pointer;list-style:none}.sm-row>summary::-webkit-details-marker{display:none}
 .sm-rk{width:2.2em;text-align:right;color:var(--ink2);font-size:12.5px;font-variant-numeric:tabular-nums}.sm-nm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.sm-nm b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sm-nm .note{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sm-sc{width:74px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}.sm-sc b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1}.sm-sc i{display:block;height:4px;border-radius:2px;align-self:flex-start}
+.sm-ch{padding:0 2px 10px 2.2em}.sm-ch svg{display:block;margin:4px 0}.sm-dt{display:flex;justify-content:space-between}.sm-px{font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.sm-sc{width:74px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}.sm-sc b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1}.sm-sc i{display:block;height:4px;border-radius:2px;align-self:flex-start}
 .sm-tags{display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 8px 2.2em}.sm-comp{display:grid;grid-template-columns:minmax(7em,auto) 1fr 2.2em;gap:3px 8px;align-items:center;font-size:12.5px;padding:0 2px 8px 2.2em}.sm-comp .sm-bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden}.sm-comp .sm-bar i{display:block;height:100%;background:var(--accent)}.sm-comp b{text-align:right;font-variant-numeric:tabular-nums}
 .sm-row>p{padding-left:2.2em;margin-bottom:8px!important}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:5px 14px;font:inherit;font-size:14px;cursor:pointer}.chip[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -440,10 +440,21 @@ const SUM_MIN = 75;   // まとめに出す総合点の下限（検索したと�
 let sumF = 'すべて', sumQ = '', sumN = 30;
 const SUM_FILTERS = ['すべて', '日本株', '米国株', '保有・検討中', '検討優先度 高', '押し目'];
 const gradeColor = g => g === '検討優先度 高' ? 'var(--good)' : g === '検討優先度 中' ? 'var(--accent)' : g === '財務に注意' ? 'var(--bad)' : String(g).startsWith('下落') ? 'var(--warn)' : 'var(--bench)';
+// 株価の表示。日本株は円、米国株はドル
+const sumPrice = r => money(r[9], r[2]);
+const money = (v, mk) => v == null ? '' : mk === 'JP' ? Number(v).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '円' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// 行を開いたときに出す直近1年のチャート（screen.py の mini_chart の形）
+function miniChart(r) {
+  const m = r[10]; if (!m) return '<p class="note" style="margin:0 0 8px">1年分の値動きのデータがないため、チャートは出せません。</p>';
+  const [d0, d1, lo, hi, s] = m, W = 520, H = 120, q = s.match(/../g).map(x => parseInt(x, 36) / 1295), n = q.length;
+  const d = q.map((v, i) => (i ? 'L' : 'M') + (4 + (W - 8) * i / (n - 1)).toFixed(1) + ' ' + (6 + (H - 12) * (1 - v)).toFixed(1)).join('');
+  const first = lo + (hi - lo) * q[0], last = lo + (hi - lo) * q[n - 1], ch = first ? last / first - 1 : null, dt = x => x.slice(0, 7).replace('-', '/');
+  return `<div class="sm-ch"><div class="note">直近1年 <b>${ch == null ? '' : (ch >= 0 ? '+' : '') + (ch * 100).toFixed(1) + '%'}</b>　高値 ${money(hi, r[2])}・安値 ${money(lo, r[2])}</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(r[1])}の直近1年の株価"><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="2.5" stroke-linejoin="round"/></svg><div class="note sm-dt"><span>${dt(d0)}</span><span>配当調整後・3営業日おき</span><span>${dt(d1)}</span></div></div>`;
+}
 function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
   return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${SUM_MIN}点以上 ${S.all.filter(r => r[3] >= SUM_MIN).length}銘柄（${S.n_scored != null ? `採点できた${S.n_scored}銘柄中・データなし${S.all.length - S.n_scored}` : `全${S.all.length}銘柄中`}）・${esc(S.generated)}</span></h2>
-  <p class="sub">総合点（0〜100）が${SUM_MIN}点以上の銘柄を高い順に並べています。${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます。行を押すと、7つの内訳の点と注意点が開きます。点は「検討する順番の目安」で、買えという意味ではありません。</p>
+  <p class="sub">総合点（0〜100）が${SUM_MIN}点以上の銘柄を高い順に並べています。${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます。行を押すと、直近1年のチャートと7つの内訳の点、注意点が開きます。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p>
   <div class="chips" id="sm-f">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
   <input type="search" id="sm-q" style="width:100%;margin:8px 0;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box" placeholder="探す：トヨタ / 7203 / 輸送用機器 / NVDA" value="${esc(sumQ)}">
   <div id="sm-list"></div></div>`;
@@ -464,9 +475,9 @@ function wireSummary() {
   const row = (r, n) => {
     const it = items[r[0]], flags = it && it.flags && it.flags.length ? `<p class="note" style="margin:6px 0 0">注意: ${it.flags.map(esc).join(' / ')}</p>` : '';
     const dash = it && it.dash ? `<p class="note" style="margin:4px 0 0">ダッシュボードのAI: ${esc(it.dash.recommendation)}（スコア${esc(it.dash.score)}）</p>` : '';
-    return `<details class="sm-row"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${esc(r[0])}${r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-sc"><b>${r[3] ?? '—'}</b><i style="width:${r[3] == null ? 0 : Math.max(3, r[3])}%;background:${gradeColor(r[4])}"></i></span></summary>
+    return `<details class="sm-row"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${esc(r[0])}${r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-px">${sumPrice(r)}</span><span class="sm-sc"><b>${r[3] ?? '—'}</b><i style="width:${r[3] == null ? 0 : Math.max(3, r[3])}%;background:${gradeColor(r[4])}"></i></span></summary>
       <div class="sm-tags"><span class="pill" style="color:${gradeColor(r[4])};border-color:${gradeColor(r[4])}">${esc(r[4])}</span>${r[5] ? `<span class="pill">${esc(r[5])}</span>` : ''}${(r[8] || []).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
-      <div class="sm-comp">${r[3] == null ? '<span class="note" style="grid-column:1/-1">株価か財務のデータを取得できなかったため、点を付けていません。</span>' : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('')}</div>${flags}${dash}</details>`;
+      ${miniChart(r)}<div class="sm-comp">${r[3] == null ? '<span class="note" style="grid-column:1/-1">株価か財務のデータを取得できなかったため、点を付けていません。</span>' : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('')}</div>${flags}${dash}</details>`;
   };
   const draw = () => {
     const rows = S.all.filter(test).sort((a, b) => b[3] - a[3]), shown = rows.slice(0, sumN);
