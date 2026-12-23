@@ -425,10 +425,28 @@ function renderPick() {
     h += `<h3 class="gh">${title}：総合スコア上位 <span class="note">（${S.n_total ? '全' + S.n_total + '銘柄から' : ''}）</span></h3>` + (list.map(r => judgeCard(r, com[r.symbol])).join('') || '<p class="note">条件に合う銘柄がありません。</p>');
   });
   h += `<p class="note">スコアは ${esc(S.generated)} 時点。AIコメントは上位銘柄のみ${S.commentary_error ? '（AIが使えなかったため省略）' : ''}。${esc(DISC)}</p>`;
-  el.innerHTML = h; wirePick();
+  if (S.all && S.all.length) h += `<div class="card"><h2>全銘柄の総合スコア <span class="note">${S.all.length}銘柄</span></h2><p class="sub">上のカードに出ていない銘柄も、ここで探せます。コード・名前・業種で絞り込めます（日本語でも英字でも）。列の見出しを押すと、その列で並べ替えます。内訳の点は、左から ${(S.all_keys || []).map(esc).join('・')} の順です。</p>
+    <div class="row"><div style="flex:1;min-width:180px"><label>探す</label><input type="text" id="al-q" style="width:100%" placeholder="例: トヨタ / 7203 / 輸送用機器 / NVDA"></div><div><label>市場</label><select id="al-m"><option value="">すべて</option><option value="JP">日本株</option><option value="US">米国株</option></select></div><div><label>評価</label><select id="al-g"><option value="">すべて</option><option>検討優先度 高</option><option>検討優先度 中</option><option>優先度 低</option><option>財務に注意</option><option>下落トレンド（慎重に）</option></select></div></div>
+    <div id="al-t"></div></div>`;
+  el.innerHTML = h; wirePick(); wireAll();
   el.querySelectorAll('#pk-f .chip').forEach(b => b.onclick = () => { pickFilter = b.dataset.f; renderPick(); });
 }
 let pickFilter = 'すべて';
+let allSort = 3, allDesc = true;
+function wireAll() {
+  const S = D.screen; if (!S || !S.all || !$('#al-q')) return;
+  const q = $('#al-q'), m = $('#al-m'), g = $('#al-g'), box = $('#al-t');
+  const heads = ['コード', '名前', '市場', '総合', '評価', '形', '業種'];
+  const draw = () => {
+    const w = q.value.trim().toLowerCase();
+    let rows = S.all.filter(r => (!m.value || r[2] === m.value) && (!g.value || r[4] === g.value) && (!w || r.slice(0, 7).join(' ').toLowerCase().includes(w)));
+    rows.sort((a, b) => { const x = a[allSort], y = b[allSort]; const c = typeof x === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'ja'); return allDesc ? -c : c; });
+    const shown = rows.slice(0, 150);
+    box.innerHTML = `<p class="note">${rows.length}銘柄が該当${rows.length > shown.length ? '（上から150件を表示。絞り込むと探しやすくなります）' : ''}</p><div style="overflow-x:auto"><table><thead><tr>${heads.map((h, i) => `<th data-i="${i}" style="cursor:pointer;white-space:nowrap">${h}${i === allSort ? (allDesc ? ' ▼' : ' ▲') : ''}</th>`).join('')}<th>内訳</th></tr></thead><tbody>${shown.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${r[2] === 'JP' ? '日' : '米'}</td><td class="n"><b>${r[3]}</b></td><td>${esc(r[4])}</td><td>${esc(r[5] || '')}</td><td>${esc(r[6] || '')}</td><td class="note" style="white-space:nowrap">${r[7].join(' / ')}</td></tr>`).join('')}</tbody></table></div>`;
+    box.querySelectorAll('th[data-i]').forEach(t => t.onclick = () => { const i = Number(t.dataset.i); if (i === allSort) allDesc = !allDesc; else { allSort = i; allDesc = i === 3; } draw(); });
+  };
+  [q, m, g].forEach(e => { e.oninput = e.onchange = draw; }); draw();
+}
 function wirePick() {
   const btn = $('#pk-go'); if (!btn) return;
   runner(btn, $('#pk-out'), async () => {
