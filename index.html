@@ -436,13 +436,14 @@ function renderPick() {
 }
 let pickFilter = 'すべて';
 // ---- 評価点のまとめ（買い候補タブの一番上）。全銘柄の総合点だけを、1行ずつ・上位から
+const SUM_MIN = 75;   // まとめに出す総合点の下限（検索したときだけ、下限より低い銘柄も出す）
 let sumF = 'すべて', sumQ = '', sumN = 30;
 const SUM_FILTERS = ['すべて', '日本株', '米国株', '保有・検討中', '検討優先度 高', '押し目'];
 const gradeColor = g => g === '検討優先度 高' ? 'var(--good)' : g === '検討優先度 中' ? 'var(--accent)' : g === '財務に注意' ? 'var(--bad)' : String(g).startsWith('下落') ? 'var(--warn)' : 'var(--bench)';
 function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
-  return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${S.all.length}銘柄・${esc(S.generated)}</span></h2>
-  <p class="sub">総合点（0〜100）だけを高い順に並べています。行を押すと、7つの内訳の点と注意点が開きます。点は「検討する順番の目安」で、買えという意味ではありません。</p>
+  return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${SUM_MIN}点以上 ${S.all.filter(r => r[3] >= SUM_MIN).length}銘柄（全${S.all.length}銘柄中）・${esc(S.generated)}</span></h2>
+  <p class="sub">総合点（0〜100）が${SUM_MIN}点以上の銘柄を高い順に並べています。${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます。行を押すと、7つの内訳の点と注意点が開きます。点は「検討する順番の目安」で、買えという意味ではありません。</p>
   <div class="chips" id="sm-f">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
   <input type="search" id="sm-q" style="width:100%;margin:8px 0;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box" placeholder="探す：トヨタ / 7203 / 輸送用機器 / NVDA" value="${esc(sumQ)}">
   <div id="sm-list"></div></div>`;
@@ -458,7 +459,7 @@ function wireSummary() {
     if (sumF === '検討優先度 高' && r[4] !== '検討優先度 高') return false;
     if (sumF === '押し目' && r[5] !== '押し目') return false;
     const w = sumQ.trim().toLowerCase();
-    return !w || [r[0], r[1], r[6], tags.join(' ')].join(' ').toLowerCase().includes(w);
+    return w ? [r[0], r[1], r[6], tags.join(' ')].join(' ').toLowerCase().includes(w) : r[3] >= SUM_MIN;
   };
   const row = (r, n) => {
     const it = items[r[0]], flags = it && it.flags && it.flags.length ? `<p class="note" style="margin:6px 0 0">注意: ${it.flags.map(esc).join(' / ')}</p>` : '';
