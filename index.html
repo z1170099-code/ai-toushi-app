@@ -657,9 +657,9 @@ function renderVerify() {
   h += '</div>';
   const se = D.sentiment_eval;
   h += '<div class="card"><h2>ニュースのAI採点は当たるのか（先の株価での答え合わせ）</h2><p class="sub">過去の見出しでAIを試すと「後の結果を知っている」ズルが入りやすいので、<b>今日の見出しを今日採点して日付つきで記録し、あとで株価で確かめます</b>。指標は「銘柄リターン − TOPIX（1306.T）のリターン」です。</p>';
-  if (!se || !se.n_logged) h += '<p>まだ記録がありません。毎朝の実行で1日ずつたまります。</p>';
+  if (!se || !se.n_logged) h += '<p>まだ記録がありません。毎朝の実行で1日ずつたまります。</p>' + (se && se.n_excluded_old ? `<p class="note">12/22〜12/23の${se.n_excluded_old}件は、古い見出しも使って採点していたため、答え合わせに入れていません（12/24から、7日以内の見出しだけで採点）。</p>` : '');
   else {
-    h += `<p>記録 <b>${se.n_logged}件</b>（${esc(se.first)}から）。</p>`;
+    h += `<p>記録 <b>${se.n_logged}件</b>（${esc(se.first)}から。採点に使う見出しは7日以内のものだけ）。</p>`;
     ['5', '20'].forEach(k => {
       const g = (se.horizons || {})[k];
       if (!g || !g.n) { h += `<p class="note">${k}営業日後: まだ経過した記録がなく、判定できません。</p>`; return; }
