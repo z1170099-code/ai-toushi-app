@@ -164,6 +164,11 @@ textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:
     return r.ok ? r.json() : null;
   }
 
+  async function loadHeld() {
+    var r = await fetch(API + "/contents/data/held.json?ref=main", { headers: hdr({ "Accept": "application/vnd.github.raw+json" }), cache: "no-store" });
+    return r.ok ? r.json() : null;
+  }
+
   C.boot = async function () {
     if (!token()) await setup();
     for (;;) {
@@ -171,6 +176,8 @@ textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:
         C.offline = false;
         var d = await loadLatest(), cons = await loadConsidering().catch(function () { return null; });
         if (cons) d.considering = cons;
+        var held = await loadHeld().catch(function () { return null; });
+        if (held) d.held = held;
         return d;
       }
       catch (e) {
@@ -212,6 +219,9 @@ textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:
     }
     if (u.pathname === "/api/considering") {
       return payload(await viaIssue((body.action === "add" ? "登録 " : "解除 ") + body.symbol));
+    }
+    if (u.pathname === "/api/held") {
+      return payload(await viaIssue((body.action === "add" ? "保有 " : "保有解除 ") + body.symbol));
     }
     if (u.pathname === "/api/ask") {
       var q = ((body && body.q) || "").replace(/\s+/g, " ").trim().slice(0, 300);
@@ -393,7 +403,30 @@ function renderToday() {
 // ---------------------------------------------------------------- 買い候補・タイミング
 const GCLS = { '検討優先度 高': 'g-high', '検討優先度 中': 'g-mid', '優先度 低': 'g-low', '下落トレンド（慎重に）': 'g-wait', '財務に注意': 'g-warn' };
 // 株価チャート：右に価格の目盛り、下に月。今・高値・安値は数字で出し、触るとその日の価格が出る
-function priceChart({ dates, approx, c, lines = [], mk, label }) {
+// 期間の切り替え。選んだ期間は端末に覚えて、どの銘柄にも同じ期間を使う
+const PERIODS = [['1m', '1か月', 1], ['3m', '3か月', 3], ['6m', '6か月', 6], ['1y', '1年', 12]];
+let period = '1y'; try { period = localStorage.getItem('chartPeriod') || '1y'; } catch (e) {}
+const monthsBack = (day, n) => { const d = new Date(day + 'T00:00:00Z'), k = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - n); d.setUTCDate(Math.min(k, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.toISOString().slice(0, 10); };
+// o は { year: {dates,c,approx,lines}, recent: {dates,c,lines} | null, mk, label }
+function periodData(o, key) {
+  const n = PERIODS.find(p => p[0] === key)[2], end = o.year.dates[o.year.dates.length - 1];
+  const src = n <= 3 && o.recent ? o.recent : o.year;
+  if (n === 12) return src;
+  const from = monthsBack(end, n), i = Math.max(0, src.dates.findIndex(d => d >= from));
+  return { dates: src.dates.slice(i), c: src.c.slice(i), approx: src.approx, lines: (src.lines || []).map(x => ({ ...x, pts: x.pts.slice(i) })) };
+}
+function chartInner(o) {
+  const key = PERIODS.some(p => p[0] === period) ? period : '1y', name = PERIODS.find(p => p[0] === key)[1];
+  return `<div class="chips" style="margin:4px 0 6px">${PERIODS.map(p => `<button class="chip" data-period="${p[0]}" aria-pressed="${p[0] === key}">${p[1]}</button>`).join('')}</div>`
+    + priceChart({ ...periodData(o, key), mk: o.mk, label: o.label, span: name });
+}
+const chartBox = o => `<div class="pcbox" data-chart="${esc(JSON.stringify(o))}">${chartInner(o)}</div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-period]'); if (!b) return;
+  period = b.dataset.period; try { localStorage.setItem('chartPeriod', period); } catch (x) {}
+  document.querySelectorAll('.pcbox').forEach(x => { x.innerHTML = chartInner(JSON.parse(x.dataset.chart)); });
+});
+function priceChart({ dates, approx, c, lines = [], mk, label, span }) {
   const W = 360, H = 220, L = 6, R = 66, T = 18, B = 24, n = c.length;
   const all = [c, ...lines.map(x => x.pts)].flat().filter(v => v != null);
   let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo || hi * 0.1 || 1) * 0.1; lo -= pad; hi += pad;
@@ -403,13 +436,19 @@ function priceChart({ dates, approx, c, lines = [], mk, label }) {
   const txt = (x, y, t, anchor = 'start', extra = '') => `<text x="${x}" y="${y}" text-anchor="${anchor}" style="font-size:11px;${extra}">${t}</text>`;
   let g = '';
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>` + (Math.abs(Y(v) - Y(c[n - 1])) < 14 ? '' : txt(W - R + 5, Y(v) + 4, axis(v)));
-  // 月の区切りは1・4・7・10月
-  let prev = dates[0].slice(0, 7);
-  dates.forEach((d, i) => {
-    const m = d.slice(0, 7); if (m === prev) return; prev = m;
-    if ((+m.slice(5) - 1) % 3) return;
-    g += `<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>` + txt(Math.max(X(i), L + 18), H - 7, m.slice(5, 7) === '01' ? m.slice(0, 4) + '年' : +m.slice(5) + '月', 'middle');
-  });
+  // 下の目盛り。1か月は日付、3・6か月は毎月、1年は1・4・7・10月
+  const vline = (i, t) => `<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>` + txt(Math.max(X(i), L + 18), H - 7, t, 'middle');
+  if (span === '1か月') {
+    const every = Math.max(1, Math.round(n / 4));
+    for (let i = n - 1 - every; i >= 0; i -= every) g += vline(i, `${+dates[i].slice(5, 7)}/${+dates[i].slice(8)}`);
+  } else {
+    let prev = dates[0].slice(0, 7);
+    dates.forEach((d, i) => {
+      const m = d.slice(0, 7); if (m === prev) return; prev = m;
+      if (span === '1年' && (+m.slice(5) - 1) % 3) return;
+      g += vline(i, m.slice(5) === '01' ? m.slice(0, 4) + '年' : +m.slice(5) + '月');
+    });
+  }
   const path = (arr, col, w, dash) => `<path d="${arr.map((v, i) => v == null ? '' : (i && arr[i - 1] != null ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''} stroke-linejoin="round"/>`;
   const last = c[n - 1], first = c[0], iHi = c.indexOf(Math.max(...c)), iLo = c.indexOf(Math.min(...c));
   const mark = (i, name, dy) => `<circle cx="${X(i)}" cy="${Y(c[i])}" r="3.5" fill="var(--ink)"/>` + txt(Math.min(Math.max(X(i), L + 46), W - R - 46), Y(c[i]) + dy, `${name} ${money(c[i], mk)}`, 'middle', 'font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px');
@@ -421,9 +460,9 @@ function priceChart({ dates, approx, c, lines = [], mk, label }) {
     + `<line class="pc-x" y1="${T}" y2="${H - B}" stroke="var(--ink2)" style="display:none"/><circle class="pc-dot" r="4.5" fill="var(--ink)" style="display:none"/>`;
   const ch = last - first, sign = ch >= 0 ? '+' : '−';
   const info = esc(JSON.stringify({ dates, c, mk, approx, L, R, W, T, H, B, lo, hi }));
-  return `<div class="sm-ch"><div style="font-size:14px">今 <b style="font-size:20px">${money(last, mk)}</b>　<span style="color:${ch >= 0 ? 'var(--good)' : 'var(--bad)'};font-weight:700">${ch >= 0 ? '▲' : '▼'} ${sign}${money(Math.abs(ch), mk)}（${sign}${(Math.abs(ch / first) * 100).toFixed(1)}%）</span><br><span class="note">1年前の${money(first, mk)}から</span></div>
+  return `<div class="sm-ch"><div style="font-size:14px">今 <b style="font-size:20px">${money(last, mk)}</b>　<span style="color:${ch >= 0 ? 'var(--good)' : 'var(--bad)'};font-weight:700">${ch >= 0 ? '▲' : '▼'} ${sign}${money(Math.abs(ch), mk)}（${sign}${(Math.abs(ch / first) * 100).toFixed(1)}%）</span><br><span class="note">${span}前の${money(first, mk)}から</span></div>
     <div class="note pc-read" style="min-height:1.6em">グラフを指でなぞると、その日の価格が出ます</div>
-    <svg class="pc" data-info="${info}" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:640px;touch-action:pan-y" role="img" aria-label="${esc(label)}の直近1年の株価">${g}</svg></div>`;
+    <svg class="pc" data-info="${info}" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:640px;touch-action:pan-y" role="img" aria-label="${esc(label)}の直近${span}の株価">${g}</svg></div>`;
 }
 function pcMove(e) {
   const svg = e.target.closest && e.target.closest('svg.pc'); if (!svg) return;
@@ -439,14 +478,16 @@ document.addEventListener('pointerdown', pcMove);
 document.addEventListener('pointermove', pcMove);
 function spark(sp, mk, name) {
   if (!sp) return '';
-  return priceChart({ dates: sp.d, c: sp.c, mk, label: name, lines: [{ pts: sp.m50, color: 'var(--s2)' }, { pts: sp.m200, color: 'var(--s3)' }] })
-    + '<div class="legend"><span style="--c:var(--s1)">株価</span><span style="--c:var(--s2)">50日線</span><span style="--c:var(--s3)">200日線</span></div><div class="note">価格は配当調整後のため、過去の値は実際の取引値と少し違うことがあります。</div>';
+  // 毎日の点（rd/rc）には平均線が無いので、1か月・3か月は株価だけを描く
+  return chartBox({ year: { dates: sp.d, c: sp.c, lines: [{ pts: sp.m50, color: 'var(--s2)' }, { pts: sp.m200, color: 'var(--s3)' }] },
+    recent: sp.rc ? { dates: sp.rd, c: sp.rc, lines: [] } : null, mk, label: name })
+    + '<div class="legend"><span style="--c:var(--s1)">株価</span><span style="--c:var(--s2)">50日線</span><span style="--c:var(--s3)">200日線</span></div><div class="note">50日線・200日線は、6か月と1年の表示で出ます。</div><div class="note">価格は配当調整後のため、過去の値は実際の取引値と少し違うことがあります。</div>';
 }
 function judgeCard(r, c) {
   const cur = r.currency === 'JPY' ? '円' : r.currency === 'USD' ? 'ドル' : (r.currency || '');
   const num2 = v => v == null ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: v < 100 ? 2 : 0 });
   let h = `<div class="pick"><div class="head"><div><b style="font-size:18px">${esc(r.name)}</b> <span class="note">${esc(r.symbol)}・${r.market === 'JP' ? '日本株' : '米国株'}・${num2(r.price)}${esc(cur)}</span> ${(r.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(' ')}<div style="margin-top:4px"><span class="grade ${GCLS[r.grade] || 'g-low'}">${esc(r.grade)}</span> <span class="pill">買いやすさ: ${esc(r.label || '—')}</span></div></div><div class="score">${r.total ?? '—'}<small> / 100</small></div></div>`;
-  h += `<div style="margin-top:8px">${consButton(r.symbol)}</div>`;
+  h += `<div style="margin-top:8px">${markButtons(r.symbol, (r.tags || []).includes('保有'))}</div>`;
   if (r.advice) h += `<p style="margin:8px 0 4px">${esc(r.advice)}</p>`;
   if ((r.flags || []).length) h += '<div class="flags">' + r.flags.map(f => `<span>⚠ ${esc(f)}</span>`).join('') + '</div>';
   if (c) {
@@ -494,17 +535,32 @@ function renderPick() {
 }
 let pickFilter = 'すべて';
 // ---- 検討中の登録・解除
-let CONS = new Set();
+let CONS = new Set(), HELD = {};
 let redrawSummary = () => {};
-const consButton = sym => LIVE ? `<button class="chip" data-cons="${esc(sym)}" aria-pressed="${CONS.has(sym)}" style="margin:0 0 8px">${CONS.has(sym) ? '検討中から外す' : '＋ 検討中に登録'}</button>` : '';
+const consText = sym => CONS.has(sym) ? '検討中から外す' : '＋ 検討中に登録';
+const heldText = sym => HELD[sym] ? '保有から外す' : '＋ 保有中にする';
+const consButton = sym => LIVE ? `<button class="chip" data-cons="${esc(sym)}" aria-pressed="${CONS.has(sym)}" style="margin:0 6px 8px 0">${consText(sym)}</button>` : '';
+// fromDash: ダッシュボードに入っている保有。こちらは画面から外せないので、ボタンを出さない
+const markButtons = (sym, fromDash) => fromDash ? '' : `${HELD[sym] ? '' : consButton(sym)}${LIVE ? `<button class="chip" data-held="${esc(sym)}" aria-pressed="${!!HELD[sym]}" style="margin:0 0 8px">${heldText(sym)}</button>` : ''}`;
+// 「保有中にする」で登録した日の株価と、そこからの値動き
+const heldNote = (sym, now, mk) => {
+  const h = HELD[sym]; if (!h) return '';
+  // 画面の株価が登録日より後のものになるまでは、値上がり率を出さない（登録前の株価と比べることになるため）
+  const newer = ((D.screen || {}).generated || '').slice(0, 10) > h.date;
+  const ch = now && newer ? now / h.price - 1 : null, d = h.date.split('-');
+  return `${+d[1]}/${+d[2]}に${money(h.price, mk)}` + (ch == null ? '' : ` <b style="color:${ch >= 0 ? 'var(--good)' : 'var(--bad)'}">${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}%</b>`);
+};
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-cons]'); if (!b || b.disabled) return;
-  const sym = b.dataset.cons, action = CONS.has(sym) ? 'remove' : 'add';
+  const b = e.target.closest('[data-cons],[data-held]'); if (!b || b.disabled) return;
+  const held = b.hasAttribute('data-held'), sym = held ? b.dataset.held : b.dataset.cons, on = held ? !!HELD[sym] : CONS.has(sym);
   b.disabled = true; b.textContent = CLOUD ? '保存中…（1〜2分かかります）' : '保存中…';
   try {
-    CONS = new Set((await api('/api/considering', { action, symbol: sym })).considering);
+    const r = await api(held ? '/api/held' : '/api/considering', { action: on ? 'remove' : 'add', symbol: sym });
+    if (r.held) HELD = r.held;
+    CONS = new Set(r.considering);
     redrawSummary();
-    document.querySelectorAll('[data-cons]').forEach(x => { const on = CONS.has(x.dataset.cons); x.disabled = false; x.setAttribute('aria-pressed', on); x.textContent = on ? '検討中から外す' : '＋ 検討中に登録'; });
+    document.querySelectorAll('[data-cons]').forEach(x => { x.disabled = false; x.setAttribute('aria-pressed', CONS.has(x.dataset.cons)); x.textContent = consText(x.dataset.cons); });
+    document.querySelectorAll('[data-held]').forEach(x => { x.disabled = false; x.setAttribute('aria-pressed', !!HELD[x.dataset.held]); x.textContent = heldText(x.dataset.held); });
   } catch (err) { b.disabled = false; b.textContent = 'うまくいきませんでした: ' + err.message; }
 });
 // 検索は全角・半角と大文字・小文字を区別しない（「三菱UFJ」で「三菱ＵＦＪ」が出る）
@@ -521,15 +577,23 @@ const money = (v, mk) => v == null ? '' : mk === 'JP' ? Number(v).toLocaleString
 // 行を開いたときに出す直近1年のチャート（screen.py の mini_chart の形）
 function miniChart(r) {
   const m = r[10]; if (!m) return '<p class="note" style="margin:0 0 8px">1年分の値動きのデータがないため、チャートは出せません。</p>';
-  const [d0, d1, lo, hi, s] = m, c = s.match(/../g).map(x => lo + (hi - lo) * parseInt(x, 36) / 1295), n = c.length;
+  const [d0, d1, lo, hi, s, rec] = m, unpack = (lo, hi, s) => s.match(/../g).map(x => +(lo + (hi - lo) * parseInt(x, 36) / 1295).toFixed(2));
+  const c = unpack(lo, hi, s), n = c.length;
   // 途中の日付は持っていないので、始まりと終わりから均等に割り振る（表示には「ごろ」を付ける）
   const t0 = Date.parse(d0), t1 = Date.parse(d1), dates = c.map((_, i) => new Date(t0 + (t1 - t0) * i / (n - 1)).toISOString().slice(0, 10));
-  return priceChart({ dates, approx: true, c, mk: r[2], label: r[1] }) + '<div class="note" style="margin-bottom:8px">配当調整後の価格を3営業日おきに描いています。高値・安値もこの点の中のものです。</div>';
+  let recent = null;
+  if (rec) {   // 直近は毎日の点。終わりの日から、間隔をさかのぼって日付を戻す
+    const gaps = [...rec[3]].map(x => parseInt(x, 36)), days = [Date.parse(d1)];
+    for (let i = gaps.length - 1; i >= 0; i--) days.unshift(days[0] - gaps[i] * 864e5);
+    recent = { dates: days.map(t => new Date(t).toISOString().slice(0, 10)), c: unpack(rec[0], rec[1], rec[2]) };
+  }
+  return chartBox({ year: { dates, c, approx: true }, recent, mk: r[2], label: r[1] })
+    + '<div class="note" style="margin-bottom:8px">価格は配当調整後です。6か月・1年は3営業日おき、1か月・3か月は毎日の点です。高値・安値は表示している点の中のものです。</div>';
 }
 function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
   return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${SUM_MIN}点以上 ${S.all.filter(r => r[3] >= SUM_MIN).length}銘柄（${S.n_scored != null ? `採点できた${S.n_scored}銘柄中・データなし${S.all.length - S.n_scored}` : `全${S.all.length}銘柄中`}）・${esc(S.generated)}</span></h2>
-  <p class="sub">総合点（0〜100）が${SUM_MIN}点以上の銘柄を高い順に並べています。総合点は、下の7項目の加重平均を、差が分かるように広げた値です（平均的な銘柄が50点前後）。保有・検討中の銘柄は、点に関係なく一番上にすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。行を押すと、直近1年のチャートと7つの内訳の点、注意点、検討中に登録するボタンが開きます。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p>
+  <p class="sub">総合点（0〜100）が${SUM_MIN}点以上の銘柄を高い順に並べています。総合点は、下の7項目の加重平均を、差が分かるように広げた値です（平均的な銘柄が50点前後）。保有・検討中の銘柄は、点に関係なく一番上にすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。行を押すと、直近1年のチャートと7つの内訳の点、注意点、検討中・保有中に登録するボタンが開きます。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p>
   <div class="chips" id="sm-f">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
   <input type="search" id="sm-q" style="width:100%;margin:8px 0;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box" placeholder="探す：トヨタ / 7203 / 輸送用機器 / NVDA" value="${esc(sumQ)}">
   <div id="sm-list"></div></div>`;
@@ -538,7 +602,8 @@ function wireSummary() {
   const S = D.screen; if (!S || !S.all || !$('#sm-q')) return;
   const keys = S.all_keys || [], items = Object.fromEntries((S.items || []).map(r => [r.symbol, r]));
   // 「検討中」は毎朝のデータの印ではなく、今の登録一覧で決める
-  const tagsOf = r => [...(r[8] || []).filter(t => t !== '検討中'), ...(CONS.has(r[0]) ? ['検討中'] : [])];
+  const fromDash = r => (r[8] || []).includes('保有');
+  const tagsOf = r => [...new Set([...(r[8] || []).filter(t => t !== '検討中' && t !== '登録保有'), ...(HELD[r[0]] ? ['保有'] : []), ...(CONS.has(r[0]) ? ['検討中'] : [])])];
   const test = r => {
     const tags = tagsOf(r);
     const w = fold(sumQ.trim());
@@ -553,9 +618,9 @@ function wireSummary() {
   const row = (r, n) => {
     const it = items[r[0]], flags = it && it.flags && it.flags.length ? `<p class="note" style="margin:6px 0 0">注意: ${it.flags.map(esc).join(' / ')}</p>` : '';
     const dash = it && it.dash ? `<p class="note" style="margin:4px 0 0">ダッシュボードのAI: ${esc(it.dash.recommendation)}（スコア${esc(it.dash.score)}）</p>` : '';
-    return `<details class="sm-row" data-sym="${esc(r[0])}"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${esc(r[0])}${r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-px">${sumPrice(r)}</span><span class="sm-sc"><b>${r[3] ?? '—'}</b><i style="width:${r[3] == null ? 0 : Math.max(3, r[3])}%;background:${gradeColor(r[4])}"></i></span></summary>
+    return `<details class="sm-row" data-sym="${esc(r[0])}"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${esc(r[0])}${HELD[r[0]] ? '・' + heldNote(r[0], r[9], r[2]) : r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-px">${sumPrice(r)}</span><span class="sm-sc"><b>${r[3] ?? '—'}</b><i style="width:${r[3] == null ? 0 : Math.max(3, r[3])}%;background:${gradeColor(r[4])}"></i></span></summary>
       <div class="sm-tags"><span class="pill" style="color:${gradeColor(r[4])};border-color:${gradeColor(r[4])}">${esc(r[4])}</span>${r[5] ? `<span class="pill">${esc(r[5])}</span>` : ''}${tagsOf(r).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
-      ${consButton(r[0])}
+      ${HELD[r[0]] ? `<p class="note" style="margin:0 0 8px">保有に登録: ${heldNote(r[0], r[9], r[2])}（株価は最新の更新時点）</p>` : ''}${markButtons(r[0], fromDash(r))}
       ${miniChart(r)}<div class="sm-comp">${r[3] == null ? '<span class="note" style="grid-column:1/-1">株価か財務のデータを取得できなかったため、点を付けていません。</span>' : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('')}</div>${flags}${dash}</details>`;
   };
   // 保有・検討中の枠。75点の下限をかけず、点が付かなかった銘柄も出す
@@ -565,9 +630,9 @@ function wireSummary() {
     const group = (tag, mark) => {
       const list = S.all.filter(r => tagsOf(r).includes(tag) && inMk(r[2])).sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1));
       // 一覧（日本株約1000・米国株約550）の外の銘柄を登録した場合は、点が付くまでコードだけ出す
-      const extra = tag !== '検討中' ? [] : [...CONS].filter(s => !S.all.some(r => r[0] === s) && inMk(s.endsWith('.T') ? 'JP' : 'US'));
+      const extra = (tag === '検討中' ? [...CONS] : Object.keys(HELD)).filter(s => !S.all.some(r => r[0] === s) && inMk(s.endsWith('.T') ? 'JP' : 'US'));
       return list.length + extra.length ? `<h3 style="margin:12px 0 4px">${tag}（${list.length + extra.length}銘柄）</h3>` + list.map(r => row(r, mark)).join('')
-        + extra.map(s => `<div style="padding:8px 0"><b>${esc(s)}</b> <span class="note">点は次の毎日の実行で付きます</span> ${consButton(s)}</div>`).join('') : '';
+        + extra.map(s => `<div style="padding:8px 0"><b>${esc(s)}</b> <span class="note">${HELD[s] ? heldNote(s, null, s.endsWith('.T') ? 'JP' : 'US') + '・' : ''}点は次の毎日の実行で付きます</span> ${markButtons(s, false)}</div>`).join('') : '';
     };
     const un = sumF === '米国株' ? [] : S.held_unscored || [];
     return group('検討中', '検') + group('保有', '保') + (un.length ? `<p class="note">保有のうち ${un.map(esc).join('、')} は、財務データがない投資信託などなので点を付けていません。</p>` : '');
@@ -789,8 +854,9 @@ async function init() {
     try { await api('/api/ping'); LIVE = true; } catch (e) { LIVE = false; }
     if (LIVE && !D.rows) { try { Object.assign(D, await api('/api/latest')); } catch (e) {} }
   }
-  if (LIVE && !CLOUD) { try { D.considering = (await api('/api/considering')).considering; } catch (e) {} }
+  if (LIVE && !CLOUD) { try { D.considering = (await api('/api/considering')).considering; D.held = (await api('/api/held')).held; } catch (e) {} }
   CONS = new Set(D.considering || []);
+  HELD = D.held || {};
   $('#gen').textContent = D.generated ? '更新: ' + D.generated + ((D.dashboard || {}).asof ? '（ダッシュボードの判定: ' + D.dashboard.asof + '）' : '') + (CLOUD ? (CLOUD.offline ? '（オフライン：前回の保存分）' : '（GitHub）') : LIVE ? '（アプリ起動中）' : '（保存レポート）') : '';
   $('#foot').textContent = DISC + (D.ai_ready ? '' : ' ※ AIキー未設定のため、AIの解説は付きません。');
   renderToday(); renderPick(); renderDesign(); renderRisk(); renderPdf(); renderCmp(); renderDevil(); renderAsk(); renderJournal(); renderVerify();
