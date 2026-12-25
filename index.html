@@ -468,7 +468,7 @@ document.addEventListener('click', async e => {
 const fold = s => String(s).normalize('NFKC').toLowerCase();
 
 // ---- 評価点のまとめ（買い候補タブの一番上）。全銘柄の総合点だけを、1行ずつ・上位から
-const SUM_MIN = 75;   // まとめに出す総合点の下限（検索したときだけ、下限より低い銘柄も出す）
+const SUM_MIN = 85;   // まとめに出す総合点の下限（検索したときだけ、下限より低い銘柄も出す）
 let sumF = 'すべて', sumQ = '', sumN = 30;
 const SUM_FILTERS = ['すべて', '日本株', '米国株', '保有・検討中', '検討優先度 高', '押し目'];
 const gradeColor = g => g === '検討優先度 高' ? 'var(--good)' : g === '検討優先度 中' ? 'var(--accent)' : g === '財務に注意' ? 'var(--bad)' : String(g).startsWith('下落') ? 'var(--warn)' : 'var(--bench)';
@@ -486,7 +486,7 @@ function miniChart(r) {
 function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
   return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${SUM_MIN}点以上 ${S.all.filter(r => r[3] >= SUM_MIN).length}銘柄（${S.n_scored != null ? `採点できた${S.n_scored}銘柄中・データなし${S.all.length - S.n_scored}` : `全${S.all.length}銘柄中`}）・${esc(S.generated)}</span></h2>
-  <p class="sub">総合点（0〜100）が${SUM_MIN}点以上の銘柄を高い順に並べています。保有・検討中の銘柄は、点に関係なく一番上にすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。行を押すと、直近1年のチャートと7つの内訳の点、注意点、検討中に登録するボタンが開きます。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p>
+  <p class="sub">総合点（0〜100）が${SUM_MIN}点以上の銘柄を高い順に並べています。総合点は、下の7項目の加重平均を、差が分かるように広げた値です（平均的な銘柄が50点前後）。保有・検討中の銘柄は、点に関係なく一番上にすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。行を押すと、直近1年のチャートと7つの内訳の点、注意点、検討中に登録するボタンが開きます。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p>
   <div class="chips" id="sm-f">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
   <input type="search" id="sm-q" style="width:100%;margin:8px 0;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box" placeholder="探す：トヨタ / 7203 / 輸送用機器 / NVDA" value="${esc(sumQ)}">
   <div id="sm-list"></div></div>`;
