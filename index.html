@@ -712,6 +712,18 @@ function renderVerify() {
     h += banner(`<b>読み方:</b> 減配はたった${b.events}件で、統計的な結論は出せません。点は「危ない順に並べる目安」であり、減配の予言ではありません。財務データが直近4〜5期しか取れない、今も上場している大企業中心（生き残りの偏り）、記念配当の終了も減配に数える、という限界があります。件数を増やすには、EDINET の過去10年分の決算に切り替える必要があります。`);
   }
   h += '</div>';
+  const chk = (D.score_check || {}).items || [];
+  h += '<div class="card"><h2>総合点は当たったのか（30日後の答え合わせ）</h2><p class="sub">ある日の全銘柄の点を控え、30日後の値動き（配当込み）と比べます。「市場平均との差」は、同じ市場の全銘柄の平均をどれだけ上回ったかです。高い点の組ほど差が大きければ、点の順番に意味があった可能性があります。<b>1か月の結果は偶然の影響が大きいので、何か月か続けて見てください</b>。</p>';
+  if (!chk.length) h += '<p>次の毎日の実行で、最初の控えを取ります。</p>';
+  chk.slice().reverse().forEach(s => {
+    const r = s.result, sg = v => v == null ? '—' : (v >= 0 ? '+' : '') + pct(v);
+    if (!r) { h += `<p><b>${esc(s.date)}</b> の点を ${s.n} 銘柄分控えました。${esc(s.due)} を過ぎた最初の実行で結果が出ます。</p>`; return; }
+    h += `<h3>${esc(s.date)} → ${esc(r.end)}（${r.n}銘柄）</h3><table><thead><tr><th>点の組</th><th class="n">銘柄数</th><th class="n">市場平均との差</th><th class="n">平均超えの割合</th></tr></thead><tbody>`
+      + r.groups.map(g => `<tr><td>${esc(g.name)}</td><td class="n">${g.n}</td><td class="n">${sg(g.excess)}</td><td class="n">${g.win == null ? '—' : pct(g.win, 0)}</td></tr>`).join('') + '</tbody></table>';
+    if (r.mine.length) h += '<details><summary>保有・検討中の銘柄ごとの結果</summary><table><thead><tr><th>銘柄</th><th class="n">そのときの点</th><th class="n">値動き</th><th class="n">市場平均との差</th></tr></thead><tbody>'
+      + r.mine.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.score}</td><td class="n">${sg(x.ret)}</td><td class="n">${sg(x.excess)}</td></tr>`).join('') + '</tbody></table></details>';
+  });
+  h += '</div>';
   const se = D.sentiment_eval;
   h += '<div class="card"><h2>ニュースのAI採点は当たるのか（先の株価での答え合わせ）</h2><p class="sub">過去の見出しでAIを試すと「後の結果を知っている」ズルが入りやすいので、<b>今日の見出しを今日採点して日付つきで記録し、あとで株価で確かめます</b>。指標は「銘柄リターン − TOPIX（1306.T）のリターン」です。</p>';
   if (!se || !se.n_logged) h += '<p>まだ記録がありません。毎朝の実行で1日ずつたまります。</p>' + (se && se.n_excluded_old ? `<p class="note">12/22〜12/23の${se.n_excluded_old}件は、古い見出しも使って採点していたため、答え合わせに入れていません（12/24から、7日以内の見出しだけで採点）。</p>` : '');
