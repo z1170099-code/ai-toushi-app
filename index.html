@@ -392,12 +392,55 @@ function renderToday() {
 
 // ---------------------------------------------------------------- 買い候補・タイミング
 const GCLS = { '検討優先度 高': 'g-high', '検討優先度 中': 'g-mid', '優先度 低': 'g-low', '下落トレンド（慎重に）': 'g-wait', '財務に注意': 'g-warn' };
-function spark(sp) {
+// 株価チャート：右に価格の目盛り、下に月。今・高値・安値は数字で出し、触るとその日の価格が出る
+function priceChart({ dates, approx, c, lines = [], mk, label }) {
+  const W = 360, H = 220, L = 6, R = 66, T = 18, B = 24, n = c.length;
+  const all = [c, ...lines.map(x => x.pts)].flat().filter(v => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo || hi * 0.1 || 1) * 0.1; lo -= pad; hi += pad;
+  const raw = (hi - lo) / 6, unit = 10 ** Math.floor(Math.log10(raw)), step = unit * [1, 2, 2.5, 5, 10].find(k => k * unit >= raw);
+  const X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const axis = v => mk === 'US' ? '$' + v.toLocaleString('en-US', { maximumFractionDigits: step < 1 ? 2 : step < 5 ? 1 : 0 }) : v.toLocaleString('ja-JP', { maximumFractionDigits: step < 1 ? 1 : 0 }) + '円';
+  const txt = (x, y, t, anchor = 'start', extra = '') => `<text x="${x}" y="${y}" text-anchor="${anchor}" style="font-size:11px;${extra}">${t}</text>`;
+  let g = '';
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>` + (Math.abs(Y(v) - Y(c[n - 1])) < 14 ? '' : txt(W - R + 5, Y(v) + 4, axis(v)));
+  // 月の区切りは1・4・7・10月
+  let prev = dates[0].slice(0, 7);
+  dates.forEach((d, i) => {
+    const m = d.slice(0, 7); if (m === prev) return; prev = m;
+    if ((+m.slice(5) - 1) % 3) return;
+    g += `<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>` + txt(Math.max(X(i), L + 18), H - 7, m.slice(5, 7) === '01' ? m.slice(0, 4) + '年' : +m.slice(5) + '月', 'middle');
+  });
+  const path = (arr, col, w, dash) => `<path d="${arr.map((v, i) => v == null ? '' : (i && arr[i - 1] != null ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''} stroke-linejoin="round"/>`;
+  const last = c[n - 1], first = c[0], iHi = c.indexOf(Math.max(...c)), iLo = c.indexOf(Math.min(...c));
+  const mark = (i, name, dy) => `<circle cx="${X(i)}" cy="${Y(c[i])}" r="3.5" fill="var(--ink)"/>` + txt(Math.min(Math.max(X(i), L + 46), W - R - 46), Y(c[i]) + dy, `${name} ${money(c[i], mk)}`, 'middle', 'font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px');
+  g += lines.map(x => path(x.pts, x.color, 1.4, true)).join('') + path(c, 'var(--s1)', 2.2)
+    + `<line x1="${L}" x2="${W - R}" y1="${Y(last)}" y2="${Y(last)}" stroke="var(--s1)" stroke-dasharray="2 3"/>`
+    + mark(iHi, '高値', -7) + mark(iLo, '安値', 14)
+    + `<circle cx="${X(n - 1)}" cy="${Y(last)}" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>`
+    + `<rect x="${W - R + 1}" y="${Y(last) - 9}" width="${R - 1}" height="18" rx="4" fill="var(--s1)"/>` + txt(W - R + 4, Y(last) + 4, money(last, mk), 'start', 'fill:#fff;font-weight:700')
+    + `<line class="pc-x" y1="${T}" y2="${H - B}" stroke="var(--ink2)" style="display:none"/><circle class="pc-dot" r="4.5" fill="var(--ink)" style="display:none"/>`;
+  const ch = last - first, sign = ch >= 0 ? '+' : '−';
+  const info = esc(JSON.stringify({ dates, c, mk, approx, L, R, W, T, H, B, lo, hi }));
+  return `<div class="sm-ch"><div style="font-size:14px">今 <b style="font-size:20px">${money(last, mk)}</b>　<span style="color:${ch >= 0 ? 'var(--good)' : 'var(--bad)'};font-weight:700">${ch >= 0 ? '▲' : '▼'} ${sign}${money(Math.abs(ch), mk)}（${sign}${(Math.abs(ch / first) * 100).toFixed(1)}%）</span><br><span class="note">1年前の${money(first, mk)}から</span></div>
+    <div class="note pc-read" style="min-height:1.6em">グラフを指でなぞると、その日の価格が出ます</div>
+    <svg class="pc" data-info="${info}" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:640px;touch-action:pan-y" role="img" aria-label="${esc(label)}の直近1年の株価">${g}</svg></div>`;
+}
+function pcMove(e) {
+  const svg = e.target.closest && e.target.closest('svg.pc'); if (!svg) return;
+  const o = JSON.parse(svg.dataset.info), r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * o.W / r.width;
+  const n = o.c.length, i = Math.max(0, Math.min(n - 1, Math.round((px - o.L) / (o.W - o.L - o.R) * (n - 1))));
+  const x = o.L + (o.W - o.L - o.R) * i / (n - 1), y = o.T + (o.H - o.T - o.B) * (1 - (o.c[i] - o.lo) / (o.hi - o.lo));
+  const line = svg.querySelector('.pc-x'), dot = svg.querySelector('.pc-dot');
+  line.setAttribute('x1', x); line.setAttribute('x2', x); dot.setAttribute('cx', x); dot.setAttribute('cy', y); line.style.display = dot.style.display = '';
+  const d = o.dates[i].split('-'), diff = o.c[n - 1] / o.c[i] - 1;
+  svg.parentElement.querySelector('.pc-read').innerHTML = `${d[0]}年${+d[1]}月${+d[2]}日${o.approx && i && i < n - 1 ? 'ごろ' : ''}　<b style="color:var(--ink)">${money(o.c[i], o.mk)}</b>　（そこから今まで ${diff >= 0 ? '+' : ''}${(diff * 100).toFixed(1)}%）`;
+}
+document.addEventListener('pointerdown', pcMove);
+document.addEventListener('pointermove', pcMove);
+function spark(sp, mk, name) {
   if (!sp) return '';
-  const W = 520, H = 110, n = sp.c.length, all = [...sp.c, ...sp.m50.filter(v => v != null), ...sp.m200.filter(v => v != null)];
-  const lo = Math.min(...all), hi = Math.max(...all), X = i => 4 + (W - 8) * i / (n - 1), Y = v => 6 + (H - 12) * (1 - (v - lo) / (hi - lo || 1));
-  const path = (arr, col, w, dash) => { const d = arr.map((v, i) => v == null ? '' : (i && arr[i - 1] != null ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(''); return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''} stroke-linejoin="round"/>`; };
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="直近1年の株価と50日線・200日線">${path(sp.m200, 'var(--s3)', 1.6, true)}${path(sp.m50, 'var(--s2)', 1.6, true)}${path(sp.c, 'var(--s1)', 2)}</svg><div class="legend"><span style="--c:var(--s1)">株価</span><span style="--c:var(--s2)">50日線</span><span style="--c:var(--s3)">200日線</span></div>`;
+  return priceChart({ dates: sp.d, c: sp.c, mk, label: name, lines: [{ pts: sp.m50, color: 'var(--s2)' }, { pts: sp.m200, color: 'var(--s3)' }] })
+    + '<div class="legend"><span style="--c:var(--s1)">株価</span><span style="--c:var(--s2)">50日線</span><span style="--c:var(--s3)">200日線</span></div><div class="note">価格は配当調整後のため、過去の値は実際の取引値と少し違うことがあります。</div>';
 }
 function judgeCard(r, c) {
   const cur = r.currency === 'JPY' ? '円' : r.currency === 'USD' ? 'ドル' : (r.currency || '');
@@ -410,7 +453,7 @@ function judgeCard(r, c) {
     h += `<div class="scen" style="border-color:var(--accent);background:transparent"><b>AIの総合判断</b>: ${esc(c.verdict)}<br>${(c.pros || []).map(x => `<span style="color:var(--good)">＋ ${esc(x)}</span>`).join('<br>')}${(c.cons || []).length ? '<br>' : ''}${(c.cons || []).map(x => `<span style="color:var(--bad)">－ ${esc(x)}</span>`).join('<br>')}<br><span class="note">タイミング: ${esc(c.timing)}　待つ条件: ${esc(c.wait_if)}</span></div>`;
   }
   h += '<div class="twocol"><div><h3>点数の内訳（重み付き平均）</h3>' + Object.values(r.components).map(x => `<div class="cmp"><span>${esc(x.name)} <span class="note">×${Math.round(x.weight * 100)}%</span></span><div class="bar"><i style="width:${x.score}%"></i></div><b>${x.score}</b><span class="nt">${esc(x.note)}</span></div>`).join('') + '</div>';
-  h += `<div><h3>直近1年の値動き</h3>${spark(r.spark)}`;
+  h += `<div><h3>直近1年の値動き</h3>${spark(r.spark, r.market, r.name)}`;
   if ((r.plan || []).length) h += '<h3>分けて買うなら（目安）</h3><table style="min-width:0"><tbody>' + r.plan.map(p => `<tr><td>${esc(p.when)}</td><td class="n">${p.share ? Math.round(p.share * 100) + '%' : '—'}</td><td class="n">${p.price ? num2(p.price) : ''}</td></tr>`).join('') + '</tbody></table><p class="note">価格は50日線・200日線から出した目安で、指値の指示ではありません。</p>';
   if (r.earnings) h += `<p class="note">次の決算日（推定）: ${esc(r.earnings)}</p>`;
   return h + '</div></div></div>';
@@ -478,10 +521,10 @@ const money = (v, mk) => v == null ? '' : mk === 'JP' ? Number(v).toLocaleString
 // 行を開いたときに出す直近1年のチャート（screen.py の mini_chart の形）
 function miniChart(r) {
   const m = r[10]; if (!m) return '<p class="note" style="margin:0 0 8px">1年分の値動きのデータがないため、チャートは出せません。</p>';
-  const [d0, d1, lo, hi, s] = m, W = 520, H = 120, q = s.match(/../g).map(x => parseInt(x, 36) / 1295), n = q.length;
-  const d = q.map((v, i) => (i ? 'L' : 'M') + (4 + (W - 8) * i / (n - 1)).toFixed(1) + ' ' + (6 + (H - 12) * (1 - v)).toFixed(1)).join('');
-  const first = lo + (hi - lo) * q[0], last = lo + (hi - lo) * q[n - 1], ch = first ? last / first - 1 : null, dt = x => x.slice(0, 7).replace('-', '/');
-  return `<div class="sm-ch"><div class="note">直近1年 <b>${ch == null ? '' : (ch >= 0 ? '+' : '') + (ch * 100).toFixed(1) + '%'}</b>　高値 ${money(hi, r[2])}・安値 ${money(lo, r[2])}</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(r[1])}の直近1年の株価"><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="2.5" stroke-linejoin="round"/></svg><div class="note sm-dt"><span>${dt(d0)}</span><span>配当調整後・3営業日おき</span><span>${dt(d1)}</span></div></div>`;
+  const [d0, d1, lo, hi, s] = m, c = s.match(/../g).map(x => lo + (hi - lo) * parseInt(x, 36) / 1295), n = c.length;
+  // 途中の日付は持っていないので、始まりと終わりから均等に割り振る（表示には「ごろ」を付ける）
+  const t0 = Date.parse(d0), t1 = Date.parse(d1), dates = c.map((_, i) => new Date(t0 + (t1 - t0) * i / (n - 1)).toISOString().slice(0, 10));
+  return priceChart({ dates, approx: true, c, mk: r[2], label: r[1] }) + '<div class="note" style="margin-bottom:8px">配当調整後の価格を3営業日おきに描いています。高値・安値もこの点の中のものです。</div>';
 }
 function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
