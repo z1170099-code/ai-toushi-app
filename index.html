@@ -49,7 +49,7 @@ th{color:var(--ink2);font-weight:500;font-size:12px}td.n,th.n{text-align:right;f
 .tile.hot{border-color:var(--r5)}.tile.hot b{color:var(--r5)}
 .sm-row{border-bottom:1px solid var(--line)}.sm-row>summary{display:flex;align-items:center;gap:10px;padding:9px 2px;cursor:pointer;list-style:none}.sm-row>summary::-webkit-details-marker{display:none}
 .sm-rk{width:2.2em;text-align:right;color:var(--ink2);font-size:12.5px;font-variant-numeric:tabular-nums}.sm-nm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.sm-nm b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sm-nm .note{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sm-ch{padding:0 2px 10px 2.2em}.sm-ch svg{display:block;margin:4px 0}.sm-dt{display:flex;justify-content:space-between}.sm-frames{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));margin-top:12px;align-items:start}.sm-frame{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}.sm-frame h3{margin:0 0 2px}.sm-ot{font-size:11.5px;color:var(--ink2);white-space:nowrap;line-height:1.2}.sm-px{font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.sm-sc{width:74px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}.sm-sc b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1}.sm-sc i{display:block;height:4px;border-radius:2px;align-self:flex-start}
+.sm-ch{padding:0 2px 10px 2.2em}.sm-ch svg{display:block;margin:4px 0}.sm-dt{display:flex;justify-content:space-between}.sm-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:0 0 12px}.sm-views button{padding:11px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.sm-views button:first-child{grid-column:1/-1}.sm-views button span{font-weight:400;font-size:12px;opacity:.75}.sm-views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}.sm-ot{font-size:11.5px;color:var(--ink2);white-space:nowrap;line-height:1.2}.sm-px{font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.sm-sc{width:74px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}.sm-sc b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1}.sm-sc i{display:block;height:4px;border-radius:2px;align-self:flex-start}
 .sm-tags{display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 8px 2.2em}.sm-comp{display:grid;grid-template-columns:minmax(7em,auto) 1fr 2.2em;gap:3px 8px;align-items:center;font-size:12.5px;padding:0 2px 8px 2.2em}.sm-comp .sm-bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden}.sm-comp .sm-bar i{display:block;height:100%;background:var(--accent)}.sm-comp b{text-align:right;font-variant-numeric:tabular-nums}
 .sm-row>p{padding-left:2.2em;margin-bottom:8px!important}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:5px 14px;font:inherit;font-size:14px;cursor:pointer}.chip[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -575,7 +575,8 @@ let sumF = 'すべて', sumQ = '';
 const SUM_FIRST = 10, sumN = { all: SUM_FIRST, no: SUM_FIRST, ai: SUM_FIRST, sc: SUM_FIRST };   // no: AI判定なし、ai: AI判定あり（±5）、sc: AIスコアを足した点
 // all: 3つの点の平均（総合順位）。小数第1位まで
 const scoreOf = (r, v) => v === 'all' ? (r[3] == null || r[11] == null || r[15] == null ? null : Math.round((r[3] + r[11] + r[15]) / 3 * 10) / 10) : r[{ no: 3, ai: 11, sc: 15 }[v]] ?? null;
-const SUM_FILTERS = ['すべて', '日本株', '米国株', '保有・検討中', '検討優先度 高', '押し目', 'AI:買い候補'];
+let sumV = 'mine';   // いま開いている枠（ボタンで切り替える）
+const SUM_FILTERS = ['すべて', '日本株', '米国株', '検討優先度 高', '押し目', 'AI:買い候補'];
 const gradeColor = g => g === '検討優先度 高' ? 'var(--good)' : g === '検討優先度 中' ? 'var(--accent)' : g === '財務に注意' ? 'var(--bad)' : String(g).startsWith('下落') ? 'var(--warn)' : 'var(--bench)';
 // 株価の表示。日本株は円、米国株はドル
 const sumPrice = r => money(r[9], r[2]);
@@ -599,9 +600,10 @@ function miniChart(r) {
 function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
   return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${S.n_scored != null ? `採点できた${S.n_scored}銘柄・データなし${S.all.length - S.n_scored}` : `全${S.all.length}銘柄`}・${esc(S.generated)}</span></h2>
-  <p class="sub">AI判定なし・AI判定あり・AIスコアを足した点の3つと、その平均の総合順位で、それぞれ${SUM_MIN}点以上を高い順に並べています。行を押すと、チャートと内訳が開きます。</p>
-  <details class="note" style="margin:0 0 8px"><summary style="cursor:pointer">点の付け方・見方</summary><p style="margin:6px 0 0"><b>AI判定なし</b>は、財務の安全度45%・割安度30%・成長25%を合わせた点を、差が分かるように広げたものです（平均的な銘柄が50点前後）。<b>AI判定あり</b>は、それにダッシュボードのAI判定を足し引きした点です（買い候補 +${S.ai_adj ?? 5}・売り候補 -${S.ai_adj ?? 5}・様子見と判定なしは同じ点）。<b>AIスコアを足した点</b>は、AI判定なしの点に、ダッシュボードのAI判定のスコア（12/26の実績で-66〜+41。15以上が買い候補、-15以下が売り候補）をそのまま足した点です。100点を超えることがあります。AIのスコアは日によって大きく動くので、この順位も入れ替わりやすくなります。<b>総合順位</b>は、この3つの点の平均です。どれも安全度・割安度・成長が元なので、その3項目が中心で、AIの判定が少し加わった順位になります。ニュースとチャートの形は点に入れず、印で出します。保有・検討中の銘柄は、点に関係なく一番上にすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p></details>
-  <div class="chips" id="sm-f">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
+  <p class="sub">ボタンを押すと、見たい順位に切り替わります（順位は${SUM_MIN}点以上）。行を押すと、チャートと内訳が開きます。</p>
+  <details class="note" style="margin:0 0 8px"><summary style="cursor:pointer">点の付け方・見方</summary><p style="margin:6px 0 0"><b>AI判定なし</b>は、財務の安全度45%・割安度30%・成長25%を合わせた点を、差が分かるように広げたものです（平均的な銘柄が50点前後）。<b>AI判定あり</b>は、それにダッシュボードのAI判定を足し引きした点です（買い候補 +${S.ai_adj ?? 5}・売り候補 -${S.ai_adj ?? 5}・様子見と判定なしは同じ点）。<b>AIスコアを足した点</b>は、AI判定なしの点に、ダッシュボードのAI判定のスコア（12/26の実績で-66〜+41。15以上が買い候補、-15以下が売り候補）をそのまま足した点です。100点を超えることがあります。AIのスコアは日によって大きく動くので、この順位も入れ替わりやすくなります。<b>総合順位</b>は、この3つの点の平均です。どれも安全度・割安度・成長が元なので、その3項目が中心で、AIの判定が少し加わった順位になります。ニュースとチャートの形は点に入れず、印で出します。「検討中・保有」には、点に関係なくすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p></details>
+  <div class="sm-views" id="sm-v" role="group" aria-label="見る枠"></div>
+  <div class="chips" id="sm-f" role="group" aria-label="絞り込み">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
   <input type="search" id="sm-q" style="width:100%;margin:8px 0;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box" placeholder="探す：トヨタ / 7203 / 輸送用機器 / NVDA" value="${esc(sumQ)}">
   <div id="sm-list"></div></div>`;
 }
@@ -617,7 +619,6 @@ function wireSummary() {
     if (w) return fold([r[0], r[1], r[6], tags.join(' ')].join(' ')).includes(w);
     if (sumF === '日本株' && r[2] !== 'JP') return false;
     if (sumF === '米国株' && r[2] !== 'US') return false;
-    if (sumF === '保有・検討中' && !tags.some(t => ['保有', '検討中'].includes(t))) return false;
     if (sumF === '検討優先度 高' && r[4] !== '検討優先度 高') return false;
     if (sumF === '押し目' && r[5] !== '押し目') return false;
     if (sumF === 'AI:買い候補' && r[12] !== '買い候補') return false;
@@ -634,23 +635,23 @@ function wireSummary() {
       ${HELD[r[0]] ? `<p class="note" style="margin:0 0 8px">保有に登録: ${heldNote(r[0], r[9], r[2])}（株価は最新の更新時点）</p>` : ''}${markButtons(r[0], fromDash(r))}
       ${miniChart(r)}<div class="sm-comp">${r[3] == null ? '<span class="note" style="grid-column:1/-1">株価か財務のデータを取得できなかったため、点を付けていません。</span>' : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('')}</div>${flags}${dash}</details>`;
   };
-  // 保有・検討中の枠。75点の下限をかけず、点が付かなかった銘柄も出す
+  // 保有・検討中の枠。点の下限をかけず、点が付かなかった銘柄も出す
   const mine = () => {
-    if (sumQ.trim() || !['すべて', '日本株', '米国株', '保有・検討中'].includes(sumF)) return '';
+    const whole = ['すべて', '日本株', '米国株'].includes(sumF);   // ほかの絞り込みのときは、点の付いた銘柄だけを見る
     const inMk = mk => !(sumF === '日本株' && mk !== 'JP') && !(sumF === '米国株' && mk !== 'US');
     const group = (tag, mark) => {
-      const list = S.all.filter(r => tagsOf(r).includes(tag) && inMk(r[2])).sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1));
+      const list = S.all.filter(r => tagsOf(r).includes(tag) && test(r)).sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1));
       // 一覧（日本株約1000・米国株約550）の外の銘柄を登録した場合は、点が付くまでコードだけ出す
-      const extra = (tag === '検討中' ? [...CONS] : Object.keys(HELD)).filter(s => !S.all.some(r => r[0] === s) && inMk(s.endsWith('.T') ? 'JP' : 'US'));
+      const extra = !whole ? [] : (tag === '検討中' ? [...CONS] : Object.keys(HELD)).filter(s => !S.all.some(r => r[0] === s) && inMk(s.endsWith('.T') ? 'JP' : 'US'));
       return list.length + extra.length ? `<h3 style="margin:12px 0 4px">${tag}（${list.length + extra.length}銘柄）</h3>` + list.map(r => row(r, mark)).join('')
         + extra.map(s => `<div style="padding:8px 0"><b>${esc(s)}</b> <span class="note">${HELD[s] ? heldNote(s, null, s.endsWith('.T') ? 'JP' : 'US') + '・' : ''}点は次の毎日の実行で付きます</span> ${markButtons(s, false)}</div>`).join('') : '';
     };
-    const un = sumF === '米国株' ? [] : S.held_unscored || [];
+    const un = !whole || sumF === '米国株' ? [] : S.held_unscored || [];
     return group('検討中', '検') + group('保有', '保') + (un.length ? `<p class="note">保有のうち ${un.map(esc).join('、')} は、財務データがない投資信託などなので点を付けていません。</p>` : '');
   };
   const draw = () => {
     const open = new Set([...document.querySelectorAll('#sm-list details[data-key][open]')].map(x => x.dataset.key));
-    const top = mine(), only = sumF === '保有・検討中' && !sumQ.trim();   // この絞り込みは上の枠だけで足りる
+    const q = !!sumQ.trim();
     const none = '<p class="note">条件に合う銘柄がありません。一覧にない銘柄は、下の「購入を検討している銘柄を判定する」にコードを入れると点が出ます。</p>';
     const list = (rows, v) => {
       const left = rows.length - sumN[v];
@@ -658,18 +659,22 @@ function wireSummary() {
         + (left > 0 ? `<button class="chip" data-more="${v}" style="margin-top:8px">さらに30件見る（残り${left}件）</button>` : '');
     };
     const ranked = v => S.all.filter(test).sort((a, b) => (scoreOf(b, v) ?? -1) - (scoreOf(a, v) ?? -1));
-    const frame = (v, title, sub) => {
-      const rows = ranked(v).filter(r => scoreOf(r, v) >= SUM_MIN);
-      return `<div class="sm-frame" id="sm-${v}"><h3>${title} <span class="note">${SUM_MIN}点以上 ${rows.length}銘柄</span></h3><p class="note" style="margin:0 0 4px">${sub}</p>${list(rows, v)}</div>`;
+    const adj = S.ai_adj ?? 5;
+    const VIEWS = {
+      mine: ['検討中・保有', ''],
+      all: ['総合順位', '3つの点の平均で並べた順位。小さい数字は、AI判定なし・AI判定あり・AIスコアを足した点の順です。'],
+      no: ['AI判定なしの点', '安全度・割安度・成長だけの点。全銘柄を同じ条件で比べています。'],
+      ai: ['AI判定ありの点', `「AI判定なし」の点に、AIが買い候補なら+${adj}、売り候補なら-${adj}。`],
+      sc: ['AIスコアを足した点', '「AI判定なし」の点に、AI判定のスコアをそのまま足した点。100点を超えることがあります。'],
     };
-    let rest;
-    if (only) rest = top ? '' : '<p class="note">保有・検討中の銘柄がありません。</p>';
-    else if (sumQ.trim()) { const rows = ranked('no'); rest = list(rows, 'no') + `<p class="note">${rows.length}銘柄が見つかりました</p>`; }   // 検索結果は1つにまとめ、両方の点を出す
-    else rest = '<div class="sm-frames">' + frame('all', '総合順位', '下の3つの点の平均で並べた順位。小さい数字は、AI判定なし・AI判定あり・AIスコアを足した点の順です。')
-      + frame('no', 'AI判定なしの点', '安全度・割安度・成長だけの点。全銘柄を同じ条件で比べています。')
-      + frame('ai', 'AI判定ありの点', `「AI判定なし」の点に、AIが買い候補なら+${S.ai_adj ?? 5}、売り候補なら-${S.ai_adj ?? 5}。`)
-      + frame('sc', 'AIスコアを足した点', '「AI判定なし」の点に、AI判定のスコアをそのまま足した点。100点を超えることがあります。') + '</div>';
-    $('#sm-list').innerHTML = top + rest;
+    const top = v => ranked(v).filter(r => scoreOf(r, v) >= SUM_MIN);
+    $('#sm-v').innerHTML = Object.entries(VIEWS).map(([v, [t]]) => `<button data-v="${v}" aria-pressed="${!q && v === sumV}">${{ no: 'AI判定なし', ai: 'AI判定あり', sc: 'AIスコア込み' }[v] || t}${v === 'mine' ? '' : ` <span>${q ? '' : top(v).length}</span>`}</button>`).join('');
+    $('#sm-v').querySelectorAll('button').forEach(b => b.onclick = () => { sumV = b.dataset.v; sumQ = ''; $('#sm-q').value = ''; draw(); $(`#sm-v [data-v="${sumV}"]`).focus({ preventScroll: true }); });
+    let body;
+    if (q) { const rows = ranked('no'); body = list(rows, 'no') + `<p class="note">${rows.length}銘柄が見つかりました</p>`; }   // 検索はどの枠を開いていても全銘柄から
+    else if (sumV === 'mine') body = mine() || '<p class="note">条件に合う保有・検討中の銘柄がありません。</p>';
+    else { const rows = top(sumV); body = `<h3 style="margin:12px 0 2px">${VIEWS[sumV][0]} <span class="note">${SUM_MIN}点以上 ${rows.length}銘柄</span></h3><p class="note" style="margin:0 0 4px">${VIEWS[sumV][1]}</p>${list(rows, sumV)}`; }
+    $('#sm-list').innerHTML = body;
     $('#sm-list').querySelectorAll('details[data-key]').forEach(x => { x.open = open.has(x.dataset.key); });
     $('#sm-list').querySelectorAll('[data-more]').forEach(m => m.onclick = () => { sumN[m.dataset.more] += 30; draw(); });
   };
