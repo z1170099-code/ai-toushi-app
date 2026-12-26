@@ -341,7 +341,7 @@ function stockCard(r) {
   const bar = lv == null ? 'var(--line)' : lv >= 4 ? 'var(--r5)' : lv === 3 ? 'var(--r3)' : 'var(--r2)';
   return `<div class="stock" style="border-left-color:${bar}">
     <div class="top"><div><b class="nm">${esc(r.name)}</b><div class="note">${esc(r.symbol)}${r.latest_fy ? '・' + esc(r.latest_fy) + '期' : ''} ${(r.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(' ')}</div></div><div class="risk">${gauge(lv)}<div class="rl">${esc(r.label)}</div></div></div>
-    <div class="facts"><span>配当利回り <b>${pct(r.yield)}</b></span>${r.dash ? `<span>ダッシュボードのAI <b>${esc(r.dash.recommendation)}</b>（スコア${esc(r.dash.score)}）</span>` : ''}</div>
+    <div class="facts"><span>配当利回り <b>${pct(r.yield)}</b></span>${r.dash ? `<span>ダッシュボードのAI <b>${esc(r.dash.recommendation)}</b>（${aiPoint(r.dash.score) ?? '—'}点）</span>` : ''}</div>
     ${sentLine(r)}
     ${reasons.length ? '<ul class="why">' + reasons.map(i => `<li>${esc(i.note)}</li>`).join('') + '</ul>' : '<div class="note ok">大きな懸念は見つかっていません</div>'}
   </div>`;
@@ -485,6 +485,8 @@ function spark(sp, mk, name) {
 }
 // チャートの形の「様子見」は、AI判定の「様子見」と紛らわしいので見たままの名前で出す
 const shapeName = l => l === '様子見' ? '200日線の下' : l;
+// ダッシュボードのAI判定のスコア（-50〜+50）を100点満点に直す（screen.py の ai_points と同じ）。50点が中立、65点以上が買い候補、35点以下が売り候補
+const aiPoint = s => s == null ? null : Math.round(50 + Math.max(-50, Math.min(50, s)));
 const aiName = v => 'AI:' + (v || '判定なし');
 function judgeCard(r, c) {
   const cur = r.currency === 'JPY' ? '円' : r.currency === 'USD' ? 'ドル' : (r.currency || '');
@@ -601,7 +603,7 @@ function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
   return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${S.n_scored != null ? `採点できた${S.n_scored}銘柄・データなし${S.all.length - S.n_scored}` : `全${S.all.length}銘柄`}・${esc(S.generated)}</span></h2>
   <p class="sub">ボタンを押すと、見たい順位に切り替わります（順位は${SUM_MIN}点以上）。行を押すと、チャートと内訳が開きます。</p>
-  <details class="note" style="margin:0 0 8px"><summary style="cursor:pointer">点の付け方・見方</summary><p style="margin:6px 0 0"><b>AI判定なし</b>は、財務の安全度45%・割安度30%・成長25%を合わせた点を、差が分かるように広げたものです（平均的な銘柄が50点前後）。<b>AI判定あり</b>は、それにダッシュボードのAI判定を足し引きした点です（買い候補 +${S.ai_adj ?? 5}・売り候補 -${S.ai_adj ?? 5}・様子見と判定なしは同じ点）。<b>AIスコア入り</b>は、安全度35%・割安度25%・成長20%・AI判定のスコア20%の4項目で評価した点です。「買い候補」などの判定名は使わず、スコアの数字だけを使います。AIが見ていない銘柄は、スコア0と同じ扱いです。<b>総合順位</b>は、この3つの点の平均です。どれも安全度・割安度・成長が元なので、その3項目が中心で、AIの判定が少し加わった順位になります。ニュースとチャートの形は点に入れず、印で出します。「検討中・保有」には、点に関係なくすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p></details>
+  <details class="note" style="margin:0 0 8px"><summary style="cursor:pointer">点の付け方・見方</summary><p style="margin:6px 0 0"><b>AI判定なし</b>は、財務の安全度45%・割安度30%・成長25%を合わせた点を、差が分かるように広げたものです（平均的な銘柄が50点前後）。<b>AI判定あり</b>は、それにダッシュボードのAI判定を足し引きした点です（買い候補 +${S.ai_adj ?? 5}・売り候補 -${S.ai_adj ?? 5}・様子見と判定なしは同じ点）。<b>AIスコア入り</b>は、安全度35%・割安度25%・成長20%・AI判定のスコア20%の4項目で評価した点です。「買い候補」などの判定名は使わず、スコアだけを使います。AIスコアは100点満点に直して出しています（50点が中立、65点以上が買い候補、35点以下が売り候補）。AIが見ていない銘柄は50点として計算します。<b>総合順位</b>は、この3つの点の平均です。どれも安全度・割安度・成長が元なので、その3項目が中心で、AIの判定が少し加わった順位になります。ニュースとチャートの形は点に入れず、印で出します。「検討中・保有」には、点に関係なくすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p></details>
   <div class="sm-views" id="sm-v" role="group" aria-label="見る枠"></div>
   <div class="chips" id="sm-f" role="group" aria-label="絞り込み">${SUM_FILTERS.map(t => `<button class="chip" data-f="${t}" aria-pressed="${t === sumF}">${t}</button>`).join('')}</div>
   <input type="search" id="sm-q" style="width:100%;margin:8px 0;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box" placeholder="探す：トヨタ / 7203 / 輸送用機器 / NVDA" value="${esc(sumQ)}">
@@ -626,14 +628,14 @@ function wireSummary() {
   };
   // v: どちらの点を大きく出すか。もう片方は下に小さく出す
   const row = (r, n, v = 'no') => {
-    const sc = scoreOf(r, v), base = scoreOf(r, 'no'), plus = r[16] == null ? '' : (r[16] >= 0 ? '＋' : '－') + Math.abs(r[16]);
-    const others = base == null ? [] : v === 'all' ? [`${base}・${r[11]}・${r[15]}`] : v === 'ai' ? ['AIなし ' + base] : v === 'sc' ? [`なし ${base}`, plus ? 'AI ' + plus : 'AI 判定なし'] : ['AIあり ' + scoreOf(r, 'ai'), 'スコア入 ' + scoreOf(r, 'sc')];
+    const sc = scoreOf(r, v), base = scoreOf(r, 'no'), aiPt = aiPoint(r[16]);
+    const others = base == null ? [] : v === 'all' ? [`${base}・${r[11]}・${r[15]}`] : v === 'ai' ? ['AIなし ' + base] : v === 'sc' ? [`なし ${base}`, aiPt == null ? 'AI 判定なし' : `AI ${aiPt}点`] : ['AIあり ' + scoreOf(r, 'ai'), 'スコア入 ' + scoreOf(r, 'sc')];
     const it = items[r[0]], flags = it && it.flags && it.flags.length ? `<p class="note" style="margin:6px 0 0">注意: ${it.flags.map(esc).join(' / ')}</p>` : '';
-    const dash = it && it.dash ? `<p class="note" style="margin:4px 0 0">ダッシュボードのAI: ${esc(it.dash.recommendation)}（スコア${esc(it.dash.score)}）</p>` : '';
+    const dash = it && it.dash ? `<p class="note" style="margin:4px 0 0">ダッシュボードのAI: ${esc(it.dash.recommendation)}（${aiPoint(it.dash.score) ?? '—'}点）</p>` : '';
     return `<details class="sm-row" data-key="${v + ':' + esc(r[0])}"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${esc(r[0])}${v !== 'no' && r[12] ? '・' + esc(aiName(r[12])) : ''}${HELD[r[0]] ? '・' + heldNote(r[0], r[9], r[2]) : r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-px">${sumPrice(r)}</span><span class="sm-sc"><b>${sc == null ? '—' : v === 'all' ? sc.toFixed(1) : sc}</b><i style="width:${sc == null ? 0 : Math.min(100, Math.max(3, sc))}%;background:${gradeColor(r[4])}"></i>${others.map(t => `<span class="sm-ot">${t}</span>`).join('')}</span></summary>
-      <div class="sm-tags">${scoreOf(r, 'all') == null ? '' : `<span class="pill">総合 ${scoreOf(r, 'all').toFixed(1)}</span>`}<span class="pill" style="color:${gradeColor(r[4])};border-color:${gradeColor(r[4])}">${esc(r[4])}</span>${r[5] ? `<span class="pill">形: ${esc(shapeName(r[5]))}</span>` : ''}<span class="pill">${esc(aiName(r[12]))}${plus && ' ' + plus}${r[12] && r[13] ? `（${+r[13].slice(5, 7)}/${+r[13].slice(8, 10)}）` : ''}</span>${r[14] ? `<span class="pill">ニュース ${r[14] > 0 ? '＋' : '－'}${Math.abs(r[14])}</span>` : ''}${tagsOf(r).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
+      <div class="sm-tags">${scoreOf(r, 'all') == null ? '' : `<span class="pill">総合 ${scoreOf(r, 'all').toFixed(1)}</span>`}<span class="pill" style="color:${gradeColor(r[4])};border-color:${gradeColor(r[4])}">${esc(r[4])}</span>${r[5] ? `<span class="pill">形: ${esc(shapeName(r[5]))}</span>` : ''}<span class="pill">${esc(aiName(r[12]))}${aiPt == null ? '' : ` ${aiPt}点`}${r[12] && r[13] ? `（${+r[13].slice(5, 7)}/${+r[13].slice(8, 10)}）` : ''}</span>${r[14] ? `<span class="pill">ニュース ${r[14] > 0 ? '＋' : '－'}${Math.abs(r[14])}</span>` : ''}${tagsOf(r).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
       ${HELD[r[0]] ? `<p class="note" style="margin:0 0 8px">保有に登録: ${heldNote(r[0], r[9], r[2])}（株価は最新の更新時点）</p>` : ''}${markButtons(r[0], fromDash(r))}
-      ${miniChart(r)}<div class="sm-comp">${r[3] == null ? '<span class="note" style="grid-column:1/-1">株価か財務のデータを取得できなかったため、点を付けていません。</span>' : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('') + (r[16] == null ? '<span>AIスコア</span><span class="note" style="grid-column:2/-1">判定なし（0として計算）</span>' : `<span>AIスコア（${plus}）</span><span class="sm-bar"><i style="width:${50 + Math.max(-50, Math.min(50, r[16]))}%"></i></span><b>${50 + Math.max(-50, Math.min(50, r[16]))}</b>`)}</div>${flags}${dash}</details>`;
+      ${miniChart(r)}<div class="sm-comp">${r[3] == null ? '<span class="note" style="grid-column:1/-1">株価か財務のデータを取得できなかったため、点を付けていません。</span>' : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('') + (r[16] == null ? '<span>AIスコア</span><span class="note" style="grid-column:2/-1">判定なし（50点として計算）</span>' : `<span>AIスコア</span><span class="sm-bar"><i style="width:${aiPt}%"></i></span><b>${aiPt}</b>`)}</div>${flags}${dash}</details>`;
   };
   // 保有・検討中の枠。点の下限をかけず、点が付かなかった銘柄も出す
   const mine = () => {
