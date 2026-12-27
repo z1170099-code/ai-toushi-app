@@ -575,6 +575,16 @@ document.addEventListener('click', async e => {
 // 検索は全角・半角と大文字・小文字を区別しない（「三菱UFJ」で「三菱ＵＦＪ」が出る）
 const fold = s => String(s).normalize('NFKC').toLowerCase();
 
+// 文字をコピーする。新しい方法が使えない端末では、見えない入力欄を使う昔の方法で行う
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* 下の方法へ */ }
+  const a = document.createElement('textarea');
+  a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.append(a); a.select(); a.setSelectionRange(0, t.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* 失敗として返す */ }
+  a.remove(); return ok;
+}
+
 // ---- 評価点のまとめ（買い候補タブの一番上）。全銘柄の総合点だけを、1行ずつ・上位から
 const SUM_MIN = 85;   // まとめに出す総合点の下限（検索したときだけ、下限より低い銘柄も出す）
 let sumF = 'すべて', sumQ = '';
@@ -584,7 +594,7 @@ const scoreOf = (r, v) => v === 'all' ? (r[3] == null || r[11] == null || r[15] 
 let sumV = 'mine';   // いま開いている枠（ボタンで切り替える）
 let sumM = 'JP';     // 順位の枠で見ている市場。平均点が違う（米国株が低い）ので、順位は市場ごとに分ける
 const SUM_US = 20;   // 米国株は85点以上がほとんど無いので、下限に届かなくても上位20銘柄を出す
-const SUM_FILTERS = ['すべて', '検討優先度 高', '押し目', 'AI:買い候補'];
+const SUM_FILTERS = ['すべて', '検討優先度 高', '押し目', 'AI:買い候補', 'AI:未判定'];
 const gradeColor = g => g === '検討優先度 高' ? 'var(--good)' : g === '検討優先度 中' ? 'var(--accent)' : g === '財務に注意' ? 'var(--bad)' : String(g).startsWith('下落') ? 'var(--warn)' : 'var(--bench)';
 // 株価の表示。日本株は円、米国株はドル
 const sumPrice = r => money(r[9], r[2]);
@@ -628,6 +638,7 @@ function wireSummary() {
     if (w) return fold([r[0], r[1], r[6], tags.join(' ')].join(' ')).includes(w);
     if (sumF === '検討優先度 高' && r[4] !== '検討優先度 高') return false;
     if (sumF === '押し目' && r[5] !== '押し目') return false;
+    if (sumF === 'AI:未判定' && r[16] != null) return false;   // AIが見ておらず、AIスコアを50点として計算した銘柄
     if (sumF === 'AI:買い候補' && r[12] !== '買い候補') return false;
     return true;
   };
@@ -670,6 +681,21 @@ function wireSummary() {
     const un = !whole ? [] : S.held_unscored || [];
     return group('検討中', '検') + group('保有', '保') + (un.length ? `<p class="note">保有のうち ${un.map(esc).join('、')} は、財務データがない投資信託などなので点を付けていません。</p>` : '');
   };
+  // 出ている一覧（「さらに見る」の先も含む全部）をコピーするボタン
+  let copyRows = [], copyV = 'no', copyHead = '';
+  const codeOf = x => x.replace(/\.T$/, '');
+  const copyBar = (rows, v, head) => {
+    copyRows = rows; copyV = v; copyHead = head;
+    return rows.length ? `<div class="chips" style="margin:6px 0"><button class="chip" data-copy="list">一覧をコピー（${rows.length}銘柄）</button><button class="chip" data-copy="code">コードだけコピー</button></div>` : '';
+  };
+  const copyList = kind => kind === 'code' ? copyRows.map(r => codeOf(r[0])).join(' ')
+    : [`${copyHead}（${S.generated} 時点）`, ...copyRows.map((r, i) => { const sc = scoreOf(r, copyV); return `${i + 1}. ${r[1]}（${codeOf(r[0])}） ${sumPrice(r) || '株価なし'} ${sc == null ? '点なし' : (copyV === 'all' ? sc.toFixed(1) : sc) + '点'}`; })].join('\n');
+  // 検討中・保有の枠に出ている銘柄（重なりは1回だけ。登録したばかりで点がまだ無い銘柄も入れる）
+  const mineRows = () => {
+    const extra = sumF === 'すべて' ? [...CONS, ...Object.keys(HELD)].filter(s => !S.all.some(r => r[0] === s)).map(s => [s, s, s.endsWith('.T') ? 'JP' : 'US']) : [];
+    const rows = ['検討中', '保有'].flatMap(t => S.all.filter(r => tagsOf(r).includes(t) && test(r)).sort((a, b) => (b[3] ?? -1) - (a[3] ?? -1)));
+    return [...new Map([...rows, ...extra].map(r => [r[0], r])).values()];
+  };
   const draw = () => {
     const open = new Set([...document.querySelectorAll('#sm-list details[data-key][open]')].map(x => x.dataset.key));
     const q = !!sumQ.trim();
@@ -694,11 +720,16 @@ function wireSummary() {
     $('#sm-m').innerHTML = q || sumV === 'mine' ? '' : [['JP', '日本株'], ['US', '米国株']].map(([m, t]) => `<button data-m="${m}" aria-pressed="${m === sumM}">${t}</button>`).join('');
     $('#sm-m').querySelectorAll('button').forEach(b => b.onclick = () => { sumM = b.dataset.m; sumN.all = sumN.no = sumN.ai = sumN.sc = SUM_FIRST; draw(); $(`#sm-m [data-m="${sumM}"]`).focus({ preventScroll: true }); });
     let body;
-    if (q) { const rows = ranked('no'); body = list(rows, 'no') + `<p class="note">${rows.length}銘柄が見つかりました</p>`; }   // 検索はどの枠を開いていても全銘柄から
-    else if (sumV === 'mine') body = mine() || '<p class="note">条件に合う保有・検討中の銘柄がありません。</p>';
-    else { const rows = top(sumV); body = `<h3 style="margin:12px 0 2px">${VIEWS[sumV][0]} <span class="note">${sumM === 'JP' ? `日本株・${SUM_MIN}点以上 ${rows.length}銘柄` : `米国株・上位${rows.length}銘柄（${SUM_MIN}点以上は${rows.filter(r => scoreOf(r, sumV) >= SUM_MIN).length}）`}</span></h3><p class="note" style="margin:0 0 4px">${VIEWS[sumV][1]}</p>${list(rows, sumV)}`; }
+    if (q) { const rows = ranked('no'); body = copyBar(rows, 'no', `「${sumQ.trim()}」の検索・AI判定なしの点`) + list(rows, 'no') + `<p class="note">${rows.length}銘柄が見つかりました</p>`; }   // 検索はどの枠を開いていても全銘柄から
+    else if (sumV === 'mine') body = copyBar(mineRows(), 'no', '検討中・保有・AI判定なしの点' + (sumF === 'すべて' ? '' : '・' + sumF)) + mine() || '<p class="note">条件に合う保有・検討中の銘柄がありません。</p>';
+    else { const rows = top(sumV); body = `<h3 style="margin:12px 0 2px">${VIEWS[sumV][0]} <span class="note">${sumM === 'JP' ? `日本株・${SUM_MIN}点以上 ${rows.length}銘柄` : `米国株・上位${rows.length}銘柄（${SUM_MIN}点以上は${rows.filter(r => scoreOf(r, sumV) >= SUM_MIN).length}）`}</span></h3><p class="note" style="margin:0 0 4px">${VIEWS[sumV][1]}</p>${copyBar(rows, sumV, `${sumM === 'JP' ? '日本株' : '米国株'}・${VIEWS[sumV][0]}${sumF === 'すべて' ? '' : '・' + sumF}`)}${list(rows, sumV)}`; }
     $('#sm-list').innerHTML = body;
     $('#sm-list').querySelectorAll('details[data-key]').forEach(x => { x.open = open.has(x.dataset.key); });
+    $('#sm-list').querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+      const t = b.dataset.label ||= b.textContent, ok = await copyText(copyList(b.dataset.copy));
+      b.textContent = ok ? 'コピーしました' : 'コピーできませんでした';
+      setTimeout(() => { b.textContent = t; }, 1800);
+    });
     $('#sm-list').querySelectorAll('[data-more]').forEach(m => m.onclick = () => { sumN[m.dataset.more] += 30; draw(); });
   };
   $('#sm-f').querySelectorAll('.chip').forEach(b => b.onclick = () => { sumF = b.dataset.f; sumN.all = sumN.no = sumN.ai = sumN.sc = SUM_FIRST; $('#sm-f').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.f === sumF)); draw(); });
