@@ -601,7 +601,7 @@ function miniChart(r) {
 }
 function summaryCard(S) {
   if (!S.all || !S.all.length) return '';
-  return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${S.n_scored != null ? `採点できた${S.n_scored}銘柄・データなし${S.all.length - S.n_scored}` : `全${S.all.length}銘柄`}・${esc(S.generated)}</span></h2>
+  return `<div class="card" id="sm"><h2>評価点のまとめ <span class="note">${S.n_scored != null ? `採点できた${S.n_scored}銘柄・点なし${S.all.length - S.n_scored}` : `全${S.all.length}銘柄`}・${esc(S.generated)}</span></h2>
   <p class="sub">ボタンを押すと、見たい順位に切り替わります（順位は${SUM_MIN}点以上）。行を押すと、チャートと内訳が開きます。</p>
   <details class="note" style="margin:0 0 8px"><summary style="cursor:pointer">点の付け方・見方</summary><p style="margin:6px 0 0"><b>AI判定なし</b>は、財務の安全度45%・割安度30%・成長25%を合わせた点を、差が分かるように広げたものです（平均的な銘柄が50点前後）。日本株の割安度は、同じ業種の中でPERとPBRがどれだけ低いかを半分ずつ見た点です。米国株の割安度は、PERの水準が中心です。<b>AI判定あり</b>は、それにダッシュボードのAI判定を足し引きした点です（買い候補 +${S.ai_adj ?? 5}・売り候補 -${S.ai_adj ?? 5}・様子見と判定なしは同じ点）。<b>AIスコア入り</b>は、安全度35%・割安度25%・成長20%・AI判定のスコア20%の4項目で評価した点です。「買い候補」などの判定名は使わず、スコアだけを使います。AIスコアは100点満点に直して出しています（50点が中立、65点以上が買い候補、35点以下が売り候補）。AIが見ていない銘柄は50点として計算します。<b>総合順位</b>は、この3つの点の平均です。どれも安全度・割安度・成長が元なので、その3項目が中心で、AIの判定が少し加わった順位になります。ニュースとチャートの形は点に入れず、印で出します。「検討中・保有」には、点に関係なくすべて出します。それ以外の${SUM_MIN}点未満の銘柄は、下の欄で検索すると出ます（検索は絞り込みに関係なく全銘柄から探します）。点は「検討する順番の目安」で、買えという意味ではありません。株価は1日1回の更新時のもので、リアルタイムではありません（米国株は直近の終値）。</p></details>
   <div class="sm-views" id="sm-v" role="group" aria-label="見る枠"></div>
@@ -635,7 +635,7 @@ function wireSummary() {
     return `<details class="sm-row" data-key="${v + ':' + esc(r[0])}"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${esc(r[0])}${v !== 'no' && r[12] ? '・' + esc(aiName(r[12])) : ''}${HELD[r[0]] ? '・' + heldNote(r[0], r[9], r[2]) : r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-px">${sumPrice(r)}</span><span class="sm-sc"><b>${sc == null ? '—' : v === 'all' ? sc.toFixed(1) : sc}</b><i style="width:${sc == null ? 0 : Math.min(100, Math.max(3, sc))}%;background:${gradeColor(r[4])}"></i>${others.map(t => `<span class="sm-ot">${t}</span>`).join('')}</span></summary>
       <div class="sm-tags">${scoreOf(r, 'all') == null ? '' : `<span class="pill">総合 ${scoreOf(r, 'all').toFixed(1)}</span>`}<span class="pill" style="color:${gradeColor(r[4])};border-color:${gradeColor(r[4])}">${esc(r[4])}</span>${r[5] ? `<span class="pill">形: ${esc(shapeName(r[5]))}</span>` : ''}<span class="pill">${esc(aiName(r[12]))}${aiPt == null ? '' : ` ${aiPt}点`}${r[12] && r[13] ? `（${+r[13].slice(5, 7)}/${+r[13].slice(8, 10)}）` : ''}</span>${r[14] ? `<span class="pill">ニュース ${r[14] > 0 ? '＋' : '－'}${Math.abs(r[14])}</span>` : ''}${tagsOf(r).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
       ${HELD[r[0]] ? `<p class="note" style="margin:0 0 8px">保有に登録: ${heldNote(r[0], r[9], r[2])}（株価は最新の更新時点）</p>` : ''}${markButtons(r[0], fromDash(r))}
-      ${miniChart(r)}<div class="sm-comp">${r[3] == null ? '<span class="note" style="grid-column:1/-1">株価か財務のデータを取得できなかったため、点を付けていません。</span>' : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('') + (r[16] == null ? '<span>AIスコア</span><span class="note" style="grid-column:2/-1">判定なし（50点として計算）</span>' : `<span>AIスコア</span><span class="sm-bar"><i style="width:${aiPt}%"></i></span><b>${aiPt}</b>`)}</div>${flags}${dash}</details>`;
+      ${miniChart(r)}<div class="sm-comp">${r[3] == null ? `<span class="note" style="grid-column:1/-1">${r[4] === 'データ確認中' ? '株価が1日で不自然に大きく変わっています。株式分割の調整漏れの可能性があるため、点を付けていません。チャートも正しくないかもしれません。' : '株価か財務のデータを取得できなかったため、点を付けていません。'}</span>` : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('') + (r[16] == null ? '<span>AIスコア</span><span class="note" style="grid-column:2/-1">判定なし（50点として計算）</span>' : `<span>AIスコア</span><span class="sm-bar"><i style="width:${aiPt}%"></i></span><b>${aiPt}</b>`)}</div>${flags}${dash}</details>`;
   };
   // 保有・検討中の枠。点の下限をかけず、点が付かなかった銘柄も出す
   const mine = () => {
@@ -856,8 +856,8 @@ function renderVerify() {
   if (!chk.length) h += '<p>次の毎日の実行で、最初の控えを取ります。</p>';
   chk.slice().reverse().forEach(s => {
     const r = s.result, sg = v => v == null ? '—' : (v >= 0 ? '+' : '') + pct(v);
-    if (!r) { h += `<p><b>${esc(s.date)}</b> の点を ${s.n} 銘柄分控えました。${esc(s.due)} を過ぎた最初の実行で結果が出ます。</p>`; return; }
-    h += `<h3>${esc(s.date)} → ${esc(r.end)}（${r.n}銘柄）</h3><table><thead><tr><th>点の組</th><th class="n">銘柄数</th><th class="n">市場平均との差</th><th class="n">平均超えの割合</th></tr></thead><tbody>`
+    if (!r) { h += `<p><b>${esc(s.date)}</b> の点${s.old ? '（前の付け方）' : ''}を ${s.n} 銘柄分控えました。${esc(s.due)} を過ぎた最初の実行で結果が出ます。</p>`; return; }
+    h += `<h3>${esc(s.date)} → ${esc(r.end)}（${r.n}銘柄${s.old ? '・前の付け方の点' : ''}）</h3><table><thead><tr><th>点の組</th><th class="n">銘柄数</th><th class="n">市場平均との差</th><th class="n">平均超えの割合</th></tr></thead><tbody>`
       + r.groups.map(g => `<tr><td>${esc(g.name)}</td><td class="n">${g.n}</td><td class="n">${sg(g.excess)}</td><td class="n">${g.win == null ? '—' : pct(g.win, 0)}</td></tr>`).join('') + '</tbody></table>';
     if (r.mine.length) h += '<details><summary>保有・検討中の銘柄ごとの結果</summary><table><thead><tr><th>銘柄</th><th class="n">そのときの点</th><th class="n">値動き</th><th class="n">市場平均との差</th></tr></thead><tbody>'
       + r.mine.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.score}</td><td class="n">${sg(x.ret)}</td><td class="n">${sg(x.excess)}</td></tr>`).join('') + '</tbody></table></details>';
