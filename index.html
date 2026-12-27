@@ -684,11 +684,20 @@ function wireSummary() {
   // 出ている一覧（「さらに見る」の先も含む全部）をコピーするボタン
   let copyRows = [], copyV = 'no', copyHead = '';
   const codeOf = x => x.replace(/\.T$/, '');
+  // AI投資ダッシュボードの config/candidate_pool.yaml に足せる形。AIがもう見ている銘柄は送らない
+  const forDash = () => copyRows.filter(r => r[16] == null && r[12] == null && r[6]);
+  const yq = t => JSON.stringify(String(t).normalize('NFKC'));
+  const dashText = () => { const rows = forDash(); return `次の${rows.length}銘柄を、ダッシュボードでAIが毎日判定するように追加してください。
+・追加先は config/candidate_pool.yaml の candidates の最後です
+・すでにほかの設定ファイルに登録されている銘柄は、重ねて追加しないでください
+
+  # --- 評価点の上位でAI未判定の銘柄（AI投資アシスタントから ${S.generated.slice(0, 10)}） ---
+` + rows.map(r => `  - symbol: ${yq(r[0])}\n    name: ${yq(r[1])}\n    market: ${yq(r[2])}\n    theme: ${yq(r[6])}\n    risk_level: "high"\n    nisa_growth_eligible: true\n`).join('\n'); };
   const copyBar = (rows, v, head) => {
     copyRows = rows; copyV = v; copyHead = head;
-    return rows.length ? `<div class="chips" style="margin:6px 0"><button class="chip" data-copy="list">一覧をコピー（${rows.length}銘柄）</button><button class="chip" data-copy="code">コードだけコピー</button></div>` : '';
+    return rows.length ? `<div class="chips" style="margin:6px 0">${forDash().length ? `<button class="chip" data-copy="dash">ダッシュボード用にコピー（AI未判定${forDash().length}銘柄）</button>` : ''}<button class="chip" data-copy="list">一覧をコピー（${rows.length}銘柄）</button></div>` : '';
   };
-  const copyList = kind => kind === 'code' ? copyRows.map(r => codeOf(r[0])).join(' ')
+  const copyList = kind => kind === 'dash' ? dashText()
     : [`${copyHead}（${S.generated} 時点）`, ...copyRows.map((r, i) => { const sc = scoreOf(r, copyV); return `${i + 1}. ${r[1]}（${codeOf(r[0])}） ${sumPrice(r) || '株価なし'} ${sc == null ? '点なし' : (copyV === 'all' ? sc.toFixed(1) : sc) + '点'}`; })].join('\n');
   // 検討中・保有の枠に出ている銘柄（重なりは1回だけ。登録したばかりで点がまだ無い銘柄も入れる）
   const mineRows = () => {
