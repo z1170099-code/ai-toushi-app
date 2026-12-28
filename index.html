@@ -52,6 +52,7 @@ th{color:var(--ink2);font-weight:500;font-size:12px}td.n,th.n{text-align:right;f
 .sm-ch{padding:0 2px 10px 2.2em}.sm-ch svg{display:block;margin:4px 0}.sm-dt{display:flex;justify-content:space-between}.sm-mk{display:flex;margin:10px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}.sm-mk:empty{display:none}
 .sm-mk button{flex:1;min-height:42px;border:0;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}.sm-mk button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 .sm-why{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}.sm-why p{margin:4px 0}.sm-why ul{margin:6px 0;padding:0;list-style:none}.sm-why li{margin:0 0 6px}
+.sm-row>summary:has(.tm-x){flex-wrap:wrap}.tm-x{flex:0 0 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:11.5px;box-sizing:border-box;padding-left:calc(2.2em + 8px)}.tm-f{border:1px solid var(--line);border-radius:6px;padding:3px 6px;line-height:1.35}.tm-f b{display:block;font-size:13.5px}.tm-f.up{border-color:var(--good);color:var(--good)}.tm-f.na{color:var(--ink2)}.tm-p{grid-column:1/-1}.tm-p{font-size:12px;color:var(--ink2);line-height:1.5}
 .sm-dn{color:var(--warn);font-weight:700}
 .sm-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:0 0 12px}.sm-views button{padding:11px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.sm-views button:first-child{grid-column:1/-1}.sm-views button span{font-weight:400;font-size:12px;opacity:.75}.sm-views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}.sm-ot{font-size:11.5px;color:var(--ink2);white-space:nowrap;line-height:1.2}.sm-px{font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.sm-sc{width:74px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}.sm-sc b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1}.sm-sc i{display:block;height:4px;border-radius:2px;align-self:flex-start}
 .sm-tags{display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 8px 2.2em}.sm-comp{display:grid;grid-template-columns:minmax(7em,auto) 1fr 2.2em;gap:3px 8px;align-items:center;font-size:12.5px;padding:0 2px 8px 2.2em}.sm-comp .sm-bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden}.sm-comp .sm-bar i{display:block;height:100%;background:var(--accent)}.sm-comp b{text-align:right;font-variant-numeric:tabular-nums}
@@ -373,7 +374,7 @@ function renderToday() {
     h += '<div class="card"><h2>まず見るところ</h2><p class="sub">点が上がった・基準以上・ダッシュボードのAIと食い違う銘柄です。</p>';
     D.alerts.forEach(a => {
       const why = a.items.filter(i => i.points >= 2).map(i => esc(i.note));
-      h += `<div class="scen"><b>${esc(a.name)}</b> <span class="note">${esc(a.symbol)}</span> ${(a.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(' ')}<br>${gauge(a.level)} <b>${esc(a.label)}</b>${a.before ? ` <span class="note">（前回 点${a.before}）</span>` : ''}${a.conflict ? `<div class="warn">${esc(a.conflict)}</div>` : ''}${why.length ? '<div class="note" style="margin-top:4px">理由: ' + why.join(' / ') + '</div>' : ''}${a.ai ? `<div style="margin-top:4px">AI: ${esc(a.ai.summary)}</div>` : ''}</div>`;
+      h += `<div class="scen"><b>${esc(a.name)}</b> <span class="note">${esc(a.symbol)}</span> ${(a.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(' ')}<br>${gauge(a.level)} <b>${esc(a.label)}</b>${a.before ? ` <span class="note">（前回 点${a.before}）</span>` : ''}${a.conflict ? `<div class="warn">${esc(a.conflict)}</div>` : a.no_div ? '<div class="note">配当を出していない会社なので、減配ではなく財務の注意です</div>' : ''}${why.length ? '<div class="note" style="margin-top:4px">理由: ' + why.join(' / ') + '</div>' : ''}${a.ai ? `<div style="margin-top:4px">AI: ${esc(a.ai.summary)}</div>` : ''}</div>`;
     });
     h += '</div>';
   } else h += '<div class="card"><h2>お知らせなし</h2><p class="sub">基準を超えた銘柄・悪化した銘柄はありません。</p></div>';
@@ -538,7 +539,7 @@ function renderPick() {
     const list = S.items.filter(r => r.market === mk).slice(0, 20);
     det += `<h3 class="gh">${title}：総合スコア上位 <span class="note">（${S.n_total ? '全' + S.n_total + '銘柄から' : ''}）</span></h3>` + (list.map(r => judgeCard(r, com[r.symbol])).join('') || '<p class="note">銘柄がありません。</p>');
   });
-  det += `<p class="note">スコアは ${esc(S.generated)} 時点。AIコメントは上位銘柄のみ${S.commentary_error ? '（AIが使えなかったため省略）' : ''}。${esc(DISC)}</p>`;
+  det += `<p class="note">スコアは ${esc(S.generated)} 時点。AIコメントは上位銘柄のみ${S.commentary_error ? (S.commentary_asof ? `（AIが混んでいたため、${esc(S.commentary_asof)} のコメントを出しています）` : '（AIが使えなかったため省略）') : ''}。${esc(DISC)}</p>`;
   h += `<details class="card" id="pk-more"><summary style="cursor:pointer;font-weight:700">くわしい説明・過去の検証・上位銘柄のカード（AIコメントつき）を開く</summary>${det}</details>`;
   el.innerHTML = h; wirePick(); wireSummary();
 }
@@ -582,6 +583,7 @@ const SUM_FIRST = 10, sumN = { all: SUM_FIRST, no: SUM_FIRST, ai: SUM_FIRST, sc:
 // all: 3つの点の平均（総合順位）。小数第1位まで
 const scoreOf = (r, v) => v === 'all' ? (r[3] == null || r[11] == null || r[15] == null ? null : Math.round((r[3] + r[11] + r[15]) / 3 * 10) / 10) : r[{ no: 3, ai: 11, sc: 15 }[v]] ?? null;
 let sumV = 'mine';   // いま開いている枠（ボタンで切り替える）
+let sumT = '', sumO = 'sign';   // テーマ別で見ているテーマと並べ方
 let sumM = 'JP';     // 順位の枠で見ている市場。平均点が違う（米国株が低い）ので、順位は市場ごとに分ける
 const SUM_US = 20;   // 米国株は85点以上がほとんど無いので、下限に届かなくても上位20銘柄を出す
 const SUM_FILTERS = ['すべて', '検討優先度 高', '押し目', 'AI:買い候補'];
@@ -632,12 +634,12 @@ function wireSummary() {
     return true;
   };
   // v: どちらの点を大きく出すか。もう片方は下に小さく出す
-  const row = (r, n, v = 'no') => {
+  const row = (r, n, v = 'no', extra = '') => {
     const sc = scoreOf(r, v), base = scoreOf(r, 'no'), aiPt = aiPoint(r[16]);
     const others = base == null ? [] : v === 'all' ? [`${base}・${r[11]}・${r[15]}`] : v === 'ai' ? ['AIなし ' + base] : v === 'sc' ? [`なし ${base}`, aiPt == null ? 'AI 判定なし' : `AI ${aiPt}点`] : ['AIあり ' + scoreOf(r, 'ai'), 'スコア入 ' + scoreOf(r, 'sc')];
     const it = items[r[0]], flags = it && it.flags && it.flags.length ? `<p class="note" style="margin:6px 0 0">注意: ${it.flags.map(esc).join(' / ')}</p>` : '';
     const dash = it && it.dash ? `<p class="note" style="margin:4px 0 0">ダッシュボードのAI: ${esc(it.dash.recommendation)}（${aiPoint(it.dash.score) ?? '—'}点）</p>` : '';
-    return `<details class="sm-row" data-key="${v + ':' + esc(r[0])}"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${r[5] === '下落中' ? '<span class="sm-dn">▼下落中</span> ' : ''}${esc(r[0])}${v !== 'no' && r[12] ? '・' + esc(aiName(r[12])) : ''}${HELD[r[0]] ? '・' + heldNote(r[0], r[9], r[2]) : r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-px">${sumPrice(r)}</span><span class="sm-sc"><b>${sc == null ? '—' : v === 'all' ? sc.toFixed(1) : sc}</b><i style="width:${sc == null ? 0 : Math.min(100, Math.max(3, sc))}%;background:${gradeColor(r[4])}"></i>${others.map(t => `<span class="sm-ot">${t}</span>`).join('')}</span></summary>
+    return `<details class="sm-row" data-key="${v + ':' + esc(r[0])}"><summary><span class="sm-rk">${n}</span><span class="sm-nm"><b>${esc(r[1])}</b><span class="note">${r[5] === '下落中' ? '<span class="sm-dn">▼下落中</span> ' : ''}${esc(r[0])}${v !== 'no' && r[12] ? '・' + esc(aiName(r[12])) : ''}${HELD[r[0]] ? '・' + heldNote(r[0], r[9], r[2]) : r[6] ? '・' + esc(r[6]) : ''}</span></span><span class="sm-px">${sumPrice(r)}</span><span class="sm-sc"><b>${sc == null ? '—' : v === 'all' ? sc.toFixed(1) : sc}</b><i style="width:${sc == null ? 0 : Math.min(100, Math.max(3, sc))}%;background:${gradeColor(r[4])}"></i>${others.map(t => `<span class="sm-ot">${t}</span>`).join('')}</span>${extra}</summary>
       <div class="sm-tags">${scoreOf(r, 'all') == null ? '' : `<span class="pill">総合 ${scoreOf(r, 'all').toFixed(1)}</span>`}<span class="pill" style="color:${gradeColor(r[4])};border-color:${gradeColor(r[4])}">${esc(r[4])}</span>${r[5] ? `<span class="pill"${r[5] === '下落中' ? ' style="color:var(--warn);border-color:var(--warn)"' : ''}>形: ${esc(shapeName(r[5]))}</span>` : ''}<span class="pill">${esc(aiName(r[12]))}${aiPt == null ? '' : ` ${aiPt}点`}${r[12] && r[13] ? `（${+r[13].slice(5, 7)}/${+r[13].slice(8, 10)}）` : ''}</span>${r[14] ? `<span class="pill">ニュース ${r[14] > 0 ? '＋' : '－'}${Math.abs(r[14])}</span>` : ''}${tagsOf(r).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
       ${HELD[r[0]] ? `<p class="note" style="margin:0 0 8px">保有に登録: ${heldNote(r[0], r[9], r[2])}（株価は最新の更新時点）</p>` : ''}${markButtons(r[0], fromDash(r))}
       ${miniChart(r)}<div class="sm-comp">${r[3] == null ? `<span class="note" style="grid-column:1/-1">${r[4] === 'データ確認中' ? '株価が1日で不自然に大きく変わっています。株式分割の調整漏れの可能性があるため、点を付けていません。チャートも正しくないかもしれません。' : '株価か財務のデータを取得できなかったため、点を付けていません。'}</span>` : r[7].map((v, k) => `<span>${esc((keys[k] || '').replace('（タイミング）', ''))}</span><span class="sm-bar"><i style="width:${v}%"></i></span><b>${v}</b>`).join('') + (r[16] == null ? '<span>AIスコア</span><span class="note" style="grid-column:2/-1">判定なし（50点として計算）</span>' : `<span>AIスコア</span><span class="sm-bar"><i style="width:${aiPt}%"></i></span><b>${aiPt}</b>`)}</div>${flags}${dash}${why(r)}</details>`;
@@ -656,6 +658,28 @@ function wireSummary() {
       <ul>${short.map((n, k) => `<li><b>${esc(n)} ${r[7][k]}点</b><br>${esc(r[19][k])}</li>`).join('')}
       <li><b>AI判定 ${ai == null ? 'なし' : ai + '点'}</b><br>${r[12] ? `「${esc(r[12])}」なので、AI判定ありの点は${r[11] === r[3] ? `同じ${r[11]}点` : `${r[11] > r[3] ? '+' : '-'}${Math.abs(r[11] - r[3])}で${r[11]}点`}` : 'AIが見ていない銘柄なので、足し引きしません'}</li></ul>
       <p>計算（AI判定なし）: ${short.map((n, k) => `${esc(n)}${r[7][k]}×${pc(w[k])}`).join(' ＋ ')} ＝ ${avg(w, r[7])} → <b>${r[3]}点</b><br>計算（AIスコア入り）: ${[...short, 'AI'].map((n, k) => `${esc(n)}${p4[k]}×${pc(w4[k])}`).join(' ＋ ')} ＝ ${avg(w4, p4)} → <b>${r[15]}点</b><br>矢印のところで、平均的な銘柄が50点前後になるように差を広げています。</p></div>`;
+  };
+  // テーマ別。PERはテーマの中と市場全体の両方の位置を並べる。これからの材料は、点には入れていない
+  const themeView = () => {
+    const T = D.themes, t = T.themes.find(x => x.name === sumT) || T.themes[0], look = T.look || {}, rk = Object.fromEntries(t.rows);
+    const by = Object.fromEntries(S.all.map(r => [r[0], r])), mk = sumM === 'JP' ? '日本株' : '米国株';
+    const ok = s => ((look[s] || {}).s || []).filter(x => x).length, per = r => r[17] == null ? 1e9 : r[17] > 0 ? r[17] : 1e8;
+    const rows = t.rows.map(x => by[x[0]]).filter(r => r && r[2] === sumM && test(r))
+      .sort((a, b) => (sumO === 'per' ? per(a) - per(b) : sumO === 'pt' ? 0 : ok(b[0]) - ok(a[0])) || (b[3] ?? -1) - (a[3] ?? -1));
+    const p = v => (v >= 0 ? '+' : '') + (Math.abs(v) >= 10 ? Math.round(v * 100).toLocaleString() : (v * 100).toFixed(0)) + '%';
+    const fact = r => {
+      const o = look[r[0]], s = (o && o.s) || [], c = (k, name, txt) => `<span class="tm-f ${s[k] == null ? 'na' : s[k] ? 'up' : ''}">${name}<b>${s[k] ? '◎ ' : ''}${txt}</b></span>`;
+      const w = T.whole[r[0]], i = rk[r[0]], x = o && o.fper, times = v => v >= 1000 ? '1,000倍以上' : v.toFixed(v < 10 ? 1 : 0) + '倍';
+      return `<span class="tm-x">${o ? c(0, '来期の売上', o.rev1 == null ? '予想なし' : p(o.rev1)) + c(1, '利益予想の動き', o.up == null ? '予想なし' : Math.abs(o.up) <= .005 ? 'ほぼ同じ' : o.up > .5 ? '大幅増' : o.up < -.5 ? '大幅減' : p(o.up)) + c(2, o.qend ? (m => `${(m + 9) % 12 + 1}〜${m}月の売上`)(+o.qend.slice(5)) : '直近の売上', o.qrev == null ? 'データなし' : p(o.qrev)) : '<span class="tm-f na" style="grid-column:1/-1">これからの材料は、まだ集めていません</span>'}
+        <span class="tm-p">PER ${r[17] == null ? '—' : r[17] < 0 ? '赤字' : times(r[17])}${x ? ` → 予想 ${times(x)}` : ''}${i ? `・テーマ内で安い順 ${i[0]}/${i[1]}位` : ''}${w == null ? '' : `・${mk}全体では<b style="color:var(--${w <= 33 ? 'good' : w <= 66 ? 'ink' : 'bad'})">${w <= 33 ? '割安なほう' : w <= 66 ? '真ん中くらい' : '割高なほう'}</b>`}${o && o.psr ? `・株価は売上の${o.psr.toFixed(1)}倍` : ''}${o && o.eps1 != null && Math.abs(o.eps1) <= 1 ? `・来期の利益予想 ${p(o.eps1)}` : ''}${o && o.n && o.n <= 2 ? `・<b>予想は${o.n}人だけ</b>` : ''}</span></span>`;
+    };
+    const med = f => { const v = rows.map(f).filter(x => x != null).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null; };
+    const high = med(r => T.whole[r[0]] ?? null), rev = med(r => (look[r[0]] || {}).rev1 ?? null);
+    return `<label class="note" for="tm-t" style="display:block;margin:10px 0 4px">見たいテーマ</label><select id="tm-t" style="width:100%;font-size:16px">${T.themes.map(x => `<option${x.name === t.name ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <div class="chips" style="margin:10px 0">${[['sign', '伸びの材料が多い順'], ['per', 'PERの低い順'], ['pt', '点の高い順']].map(([k, n]) => `<button class="chip" data-o="${k}" aria-pressed="${k === sumO}">${n}</button>`).join('')}</div>
+      <p class="note" style="margin:0 0 4px">${mk} ${rows.length}銘柄${high == null ? '' : `。真ん中の銘柄のPERは、${mk}全体の安いほうから${high}%の位置です${high >= 67 ? '（<b>テーマ全体が割高</b>なので、テーマの中で安くても割安とは限りません）' : ''}`}${rev == null ? '' : `。来期の売上予想は、真ん中の銘柄で${p(rev)}`}。</p>
+      <details class="note" style="margin:0 0 6px"><summary style="cursor:pointer">見方</summary><p style="margin:6px 0 0"><b>来期の売上</b>＝アナリストが予想する、今期から来期への伸び。<b>利益予想の動き</b>＝今期の利益予想が、この90日でどれだけ変わったか。<b>直近の売上</b>＝いちばん新しい四半期の売上の、前の年の同じ時期からの伸び。来期の売上と直近の売上は+10%以上、利益予想は上がっていれば◎を付けます。予想はアナリストの平均で、小さな会社には無いか、1〜2人だけのことがあります。予想が無い会社は◎が付きにくいので、下にあっても伸びないという意味ではありません。米国株の「予想」のPERは、株式で払う給料などを除いた利益で計算されるため、今のPERより低く出やすいです。<b>当たるかどうかを過去のデータで確かめていないので、右の評価点には入れていません。</b></p></details>`
+      + (rows.length ? rows.map((r, i) => row(r, i + 1, 'no', fact(r))).join('') : `<p class="note">条件に合う${mk}がありません。</p>`);
   };
   // 保有・検討中の枠。点の下限をかけず、点が付かなかった銘柄も出す
   const mine = () => {
@@ -688,17 +712,21 @@ function wireSummary() {
       ai: ['AI判定ありの点', `「AI判定なし」の点に、AIが買い候補なら+${adj}、売り候補なら-${adj}。`],
       sc: ['AIスコア入りの点', '安全度35%・割安度25%・成長20%・AIスコア20%の4項目で評価した点。小さい数字は、AI判定なしの点とAIスコアです。'],
     };
-    const top = v => ranked(v).filter(r => r[2] === sumM && scoreOf(r, v) != null).filter((r, i) => scoreOf(r, v) >= SUM_MIN || (sumM === 'US' && i < SUM_US));
-    $('#sm-v').innerHTML = Object.entries(VIEWS).map(([v, [t]]) => `<button data-v="${v}" aria-pressed="${!q && v === sumV}">${{ no: 'AI判定なし', ai: 'AI判定あり', sc: 'AIスコア入り' }[v] || t}${v === 'mine' ? '' : ` <span>${q ? '' : top(v).length}</span>`}</button>`).join('');
+    if (D.themes && D.themes.themes.length) VIEWS.tm = ['テーマ別', ''];
+    const top = v => v === 'tm' ? [] : ranked(v).filter(r => r[2] === sumM && scoreOf(r, v) != null).filter((r, i) => scoreOf(r, v) >= SUM_MIN || (sumM === 'US' && i < SUM_US));
+    $('#sm-v').innerHTML = Object.entries(VIEWS).map(([v, [t]]) => `<button data-v="${v}" aria-pressed="${!q && v === sumV}">${{ no: 'AI判定なし', ai: 'AI判定あり', sc: 'AIスコア入り' }[v] || t}${v === 'mine' || v === 'tm' ? '' : ` <span>${q ? '' : top(v).length}</span>`}</button>`).join('');
     $('#sm-v').querySelectorAll('button').forEach(b => b.onclick = () => { sumV = b.dataset.v; sumQ = ''; $('#sm-q').value = ''; draw(); $(`#sm-v [data-v="${sumV}"]`).focus({ preventScroll: true }); });
     $('#sm-m').innerHTML = q || sumV === 'mine' ? '' : [['JP', '日本株'], ['US', '米国株']].map(([m, t]) => `<button data-m="${m}" aria-pressed="${m === sumM}">${t}</button>`).join('');
     $('#sm-m').querySelectorAll('button').forEach(b => b.onclick = () => { sumM = b.dataset.m; sumN.all = sumN.no = sumN.ai = sumN.sc = SUM_FIRST; draw(); $(`#sm-m [data-m="${sumM}"]`).focus({ preventScroll: true }); });
     let body;
     if (q) { const rows = ranked('no'); body = list(rows, 'no') + `<p class="note">${rows.length}銘柄が見つかりました</p>`; }   // 検索はどの枠を開いていても全銘柄から
     else if (sumV === 'mine') body = mine() || '<p class="note">条件に合う保有・検討中の銘柄がありません。</p>';
+    else if (sumV === 'tm') body = themeView();
     else { const rows = top(sumV); body = `<h3 style="margin:12px 0 2px">${VIEWS[sumV][0]} <span class="note">${sumM === 'JP' ? `日本株・${SUM_MIN}点以上 ${rows.length}銘柄` : `米国株・上位${rows.length}銘柄（${SUM_MIN}点以上は${rows.filter(r => scoreOf(r, sumV) >= SUM_MIN).length}）`}</span></h3><p class="note" style="margin:0 0 4px">${VIEWS[sumV][1]}</p>${list(rows, sumV)}`; }
     $('#sm-list').innerHTML = body;
     $('#sm-list').querySelectorAll('details[data-key]').forEach(x => { x.open = open.has(x.dataset.key); });
+    const ts = $('#tm-t'); if (ts) ts.onchange = () => { sumT = ts.value; draw(); };
+    $('#sm-list').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { sumO = b.dataset.o; draw(); $(`#sm-list [data-o="${sumO}"]`).focus({ preventScroll: true }); });
     $('#sm-list').querySelectorAll('[data-more]').forEach(m => m.onclick = () => { sumN[m.dataset.more] += 30; draw(); });
   };
   $('#sm-f').querySelectorAll('.chip').forEach(b => b.onclick = () => { sumF = b.dataset.f; sumN.all = sumN.no = sumN.ai = sumN.sc = SUM_FIRST; $('#sm-f').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.f === sumF)); draw(); });
@@ -873,13 +901,19 @@ function renderVerify() {
   }
   h += '</div>';
   const chk = (D.score_check || {}).items || [];
-  h += '<div class="card"><h2>総合点は当たったのか（30日後の答え合わせ）</h2><p class="sub">ある日の全銘柄の点を控え、30日後の値動き（配当込み）と比べます。「市場平均との差」は、同じ市場の全銘柄の平均をどれだけ上回ったかです。高い点の組ほど差が大きければ、点の順番に意味があった可能性があります。<b>1か月の結果は偶然の影響が大きいので、何か月か続けて見てください</b>。</p>';
+  h += '<div class="card"><h2>総合点は当たったのか（30日後の答え合わせ）</h2><p class="sub">ある日の全銘柄の点を控え、30日後の値動き（配当込み）と比べます。「平均との差」は、同じ市場の全銘柄の平均をどれだけ上回ったか、「平均超え」は平均を上回った銘柄の割合です。高い点の組ほど差が大きければ、点の順番に意味があった可能性があります。<b>1か月の結果は偶然の影響が大きいので、何か月か続けて見てください</b>。</p>';
   if (!chk.length) h += '<p>次の毎日の実行で、最初の控えを取ります。</p>';
   chk.slice().reverse().forEach(s => {
     const r = s.result, sg = v => v == null ? '—' : (v >= 0 ? '+' : '') + pct(v);
     if (!r) { h += `<p><b>${esc(s.date)}</b> の点${s.old ? '（前の付け方）' : ''}を ${s.n} 銘柄分控えました。${esc(s.due)} を過ぎた最初の実行で結果が出ます。</p>`; return; }
-    h += `<h3>${esc(s.date)} → ${esc(r.end)}（${r.n}銘柄${s.old ? '・前の付け方の点' : ''}）</h3><table><thead><tr><th>点の組</th><th class="n">銘柄数</th><th class="n">市場平均との差</th><th class="n">平均超えの割合</th></tr></thead><tbody>`
-      + r.groups.map(g => `<tr><td>${esc(g.name)}</td><td class="n">${g.n}</td><td class="n">${sg(g.excess)}</td><td class="n">${g.win == null ? '—' : pct(g.win, 0)}</td></tr>`).join('') + '</tbody></table>';
+    h += `<h3>${esc(s.date)} → ${esc(r.end)}（${r.n}銘柄${s.old ? '・前の付け方の点' : ''}）</h3>`;
+    const tb = (head, gs) => `<table style="margin-bottom:14px;min-width:0"><thead><tr><th>${head}</th><th class="n">平均との差</th><th class="n">平均超え</th></tr></thead><tbody>`      // スマホの幅に収まるよう、銘柄数は名前の横に置く
+      + gs.map(g => `<tr><td>${esc(g.name)} <span class="note">${g.n}銘柄</span></td><td class="n">${sg(g.excess)}</td><td class="n">${g.win == null ? '—' : pct(g.win, 0)}</td></tr>`).join('') + '</tbody></table>';
+    r.by.forEach(m => {
+      h += `<p><b>${m.mk === 'JP' ? '日本株' : '米国株'}</b>（${m.n}銘柄・市場平均 ${sg(m.mean)}）</p>`;
+      if (m.top.length > 1) h += tb('3つの点の上位1割', m.top);
+      h += tb('AI判定なしの点', m.groups);
+    });
     if (r.mine.length) h += '<details><summary>保有・検討中の銘柄ごとの結果</summary><table><thead><tr><th>銘柄</th><th class="n">そのときの点</th><th class="n">値動き</th><th class="n">市場平均との差</th></tr></thead><tbody>'
       + r.mine.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.score}</td><td class="n">${sg(x.ret)}</td><td class="n">${sg(x.excess)}</td></tr>`).join('') + '</tbody></table></details>';
   });
@@ -900,6 +934,14 @@ function renderVerify() {
 }
 
 // ---------------------------------------------------------------- 起動
+// 平日の更新が来ていないときの知らせ。14時（日本時間）を過ぎた最後の平日より結果が古ければ、文を返す
+function staleNote(generated, now) {
+  if (!generated) return '';
+  const d = new Date(now.getTime() + 9 * 3600e3 - 14 * 3600e3);      // 日本時間から14時間引くと、14時で日付が変わる
+  while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() - 1);
+  const want = d.toISOString().slice(0, 10), have = generated.slice(0, 10), md = s => +s.slice(5, 7) + '/' + +s.slice(8, 10);
+  return have < want ? `${md(want)}の更新がまだです。いま出ている点と株価は ${md(have)} のものです。` : '';
+}
 async function init() {
   if (CLOUD) { Object.assign(D, await CLOUD.boot()); LIVE = true; }
   else {
@@ -910,6 +952,8 @@ async function init() {
   CONS = new Set(D.considering || []);
   HELD = D.held || {};
   $('#gen').textContent = D.generated ? '更新: ' + D.generated + ((D.dashboard || {}).asof ? '（ダッシュボードの判定: ' + D.dashboard.asof + '）' : '') + (CLOUD ? (CLOUD.offline ? '（オフライン：前回の保存分）' : '（GitHub）') : LIVE ? '（アプリ起動中）' : '（保存レポート）') : '';
+  const old = LIVE ? staleNote(D.generated, new Date()) : '';
+  if (old) $('#gen').parentElement.insertAdjacentHTML('afterend', `<div class="warn" id="stale" role="status">${esc(old)}</div>`);
   $('#foot').textContent = DISC + (D.ai_ready ? '' : ' ※ AIキー未設定のため、AIの解説は付きません。');
   renderToday(); renderPick(); renderDesign(); renderRisk(); renderPdf(); renderCmp(); renderDevil(); renderAsk(); renderJournal(); renderVerify();
   show((location.hash || '#today').slice(1).replace(/[^a-z]/g, '') || 'today');
