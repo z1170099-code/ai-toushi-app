@@ -382,7 +382,7 @@ function renderToday() {
     h += `<div class="card"><h2>新しい適時開示（東証TDnet）</h2><p class="sub">決算短信・業績や配当予想の修正は、AIがPDFを読んで要約します（要約は原文で必ず確認）。情報源は非公式のAPIです。</p>`;
     imp.forEach(d => {
       const c = d.summary;
-      h += `<div class="disc"><b>${esc(d.name)}</b> <span class="pill">${esc(d.kind)}</span> <span class="note">${esc(d.date)}</span><br>${esc(d.title)}`;
+      h += `<div class="disc"><b>${esc(d.name)}</b> ${d.considering ? '<span class="pill">検討中</span> ' : ''}<span class="pill">${esc(d.kind)}</span> <span class="note">${esc(d.date)}</span><br>${esc(d.title)}`;
       if (c) h += `<div style="margin-top:4px"><b>AI要約:</b> 結論 <b>${esc(c.verdict)}</b>（${esc(c.verdict_reason)}）<br>配当・優待: ${esc(c.dividend)}<br>通期予想: ${esc(c.guidance)}${c.mismatch ? `<div class="warn">実データとの食い違い: ${esc(c.mismatch)}</div>` : ''}</div>`;
       else if (d.summary_error) h += `<div class="note">AI要約なし: ${esc(d.summary_error)}</div>`;
       h += `<div><a href="${esc(d.url)}" target="_blank" rel="noopener">原文PDFを開く</a></div></div>`;
